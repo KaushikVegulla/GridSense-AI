@@ -315,17 +315,34 @@ Kaushik; the fixes were implemented by the assistant.)
 - `POST /predict/s6` → **200** (type + office + resolution hours)
 - `POST /predict/s1` → **503** `not_trained` (honest — P1 not built yet)
 
-## Push
+## Push (partial — 23 of 30 files; 7 still to upload)
 
 Stage 2 contents pushed as the repo root to `KaushikVegulla/GridSense-AI`
-(main): README.md, requirements.txt (pinned versions from the working
-.venv), run.sh, .gitignore, common/, app/, S3/, S6/, S1/, AUDIT.md.
-Verified via GitHub API after pushing: files present on main and the
+(main), commit **b6ee56e18328e40ea4cef200e4c12216ce70ee19**
+(https://github.com/KaushikVegulla/GridSense-AI/commit/b6ee56e18328e40ea4cef200e4c12216ce70ee19):
+README.md, requirements.txt (pinned versions from the working .venv),
+run.sh, .gitignore, common/, app/, S3/ (code, metrics, report, 2
+prediction CSVs), S6/ (code, metrics, report), S1/README.md, AUDIT.md.
+Verified via GitHub API after pushing: the 23 files are on main and the
 README renders as `# GridSense-AI`. No `.parquet`, `datasets/`, `.venv/`,
-`__pycache__/`, `*.log`, secrets, or raw data CSVs in the push — only
-prediction files (`S3/predictions/*.csv`, `S6/predictions/*.csv`). The
-local 101 MB `.deps-cache/` and `DEPENDENCIES.md` are excluded (now
-also in `.gitignore`) and were never pushed.
+`__pycache__/`, `*.log`, secrets, or raw data CSVs in the push.
+
+**NOT yet on GitHub (7 files) — the app cannot serve models until these
+are uploaded, so this is not a complete delivery yet:**
+- `S3/models/p3a_classifier.pkl` (8.3 MB), `S3/models/p3a_amount_regressor.pkl` (1.6 MB), `S3/models/p3b_regressor.pkl`
+- `S6/models/p6_type_classifier.pkl` (11 MB), `S6/models/p6_resolution_regressor.pkl` (1.4 MB), `S6/models/p6_office_mapping.pkl`
+- `S6/predictions/OneSpirit_S6_predictions.csv` (6.6 MB)
+- Why they are missing: the stored PAT returns **403 "Resource not
+  accessible by personal access token"** on blob creation (read works,
+  write does not), and the GitHub App `push_files` route is text-only
+  (UTF-8, ≤16 MiB per snapshot) and rejects the 6 binary `.pkl` files;
+  the 6.6 MB S6 CSV alone also fails with **HTTP 413 request body too
+  large** through that route. These 7 files must be uploaded another
+  way — GitHub web upload from the main agent's browser, or a PAT/App
+  with contents:write on this repo. Until then the pushed app answers
+  503 "not trained yet" for P3/P6 on a fresh clone.
+- The local 101 MB `.deps-cache/` and `DEPENDENCIES.md` are excluded
+  (now also in `.gitignore`) and were never pushed.
 
 ## Still below AIR-1 standard (honest gaps)
 
