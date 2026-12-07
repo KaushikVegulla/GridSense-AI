@@ -34,7 +34,7 @@ stage2/
 │   ├── metrics.json     — validation metrics vs baselines
 │   └── report.md        — validation metrics, features used, prediction-file validation
 ├── S6/                  — Problem 6 (Grievances) — placeholder, see S6/README.md
-└── S1/                  — Problem 1 (Demand Forecast) — placeholder, see S1/README.md
+└── S1/                  — Problem 1 (Demand Forecast) — trained, see S1/report.md
 ```
 
 Raw masked datasets live OUTSIDE this tree in `files/datasets/`
@@ -58,9 +58,9 @@ curl http://127.0.0.1:8000/health
 # after P6 is trained:
 # {"status":"ok","models":{"s3_inspections":true,"s3_amount":true,
 #  "s3_feeders":true,"s6":true,"s6_office":true,"s6_office_clf":false,
-#  "s6_res":false,"s1":false}}
+#  "s6_res":true,"s1":true}}
 # (s6_res is true only if the resolution regressor beat its baseline;
-# s1 stays false until Problem 1 is trained. An untrained endpoint
+# s1 is true now that Problem 1 is trained (7 Dec 2026). An untrained endpoint
 # answers 503 "not trained yet" instead of a fake prediction.)
 ```
 
@@ -108,9 +108,23 @@ Validation (train on train, evaluate on val), from `S6/metrics.json`
   baseline 123.7 h — included in predictions.
 - Prediction file validated: 122,466 rows; keys match test exactly.
 
-### Problem 1 — last
-LightGBM with lag + time + electrical features. Baseline to beat:
-28-day-lag WAPE 0.274; 4% of slots need a fallback.
+### Problem 1 — DONE (model trained, app serving it)
+Validation (train on train, evaluate on val), from `S1/metrics.json`
+(built 7 Dec 2026; two-phase sweep, final config
+`direct_leaves63_lagmask50`):
+- **Test-pattern val WAPE 0.2480** vs 28-day-lag baseline 0.2743 — the
+  honest October estimate (lags masked per Oct availability: lag28 only
+  Oct 1–3, lag7 only Oct 1–7, lag1 only Oct 1). Raw val WAPE 0.2058,
+  masked-val WAPE 0.2497. MAE 0.2784 kWh vs baseline 0.3068.
+- Lag-masking (50% of lag values replaced by the slot-profile median in
+  training) is what makes October work: without it, masked-val WAPE is
+  0.3128. Direct target beats log1p (0.2016 vs 0.2234 raw val).
+- Prediction file validated independently: 3,771,493 rows, keys match
+  test exactly (0 missing / 0 extra / 0 dupes / 0 nulls / 0 negatives).
+- Training rows are a seeded sample (52% train for the sweep, 50%
+  train+val for the final refit) — memory limit of this VM, documented
+  in `S1/report.md` and `S1/metrics.json`. Full-data refit is the first
+  upgrade candidate.
 
 ## Upgrade path
 
@@ -122,7 +136,10 @@ LightGBM with lag + time + electrical features. Baseline to beat:
    if it beats the baseline, `p6_resolution_regressor.pkl`), and the
    app's `/predict/s6` serves them via `app/features.s6_features` —
    same pattern as P3. Predictions go to `S6/predictions/`.
-3. **P1:** add `S1/train_p1.py`, save `S1/models/forecast_model.pkl`,
-   same pattern. Predictions go to `S1/predictions/`.
+3. **P1 (done):** `S1/train_s1.py` (phase 1) + `S1/train_s1_phase2.py`
+   (phase 2, direct family), model `S1/models/forecast_model.pkl`,
+   served by `/predict/s1` via `app/features.s1_features`. Predictions
+   in `S1/predictions/OneSpirit_S1_predictions.csv`. Next upgrade:
+   full-data refit on a bigger machine, lag-mask rate sweep.
 4. **Finish:** final deck, technical note, 3-minute demo video,
    GitHub repo with code only (never data).
