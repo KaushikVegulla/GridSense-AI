@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Spirit — Odisha Energy Hackathon Stage 2 (prototype)</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2em auto; padding: 0 1em; }
+  h1 { font-size: 1.4em; }
+  .tabs button { padding: 0.5em 1em; margin-right: 0.3em; cursor: pointer; }
+  .tabs button.active { font-weight: bold; }
+  .panel { display: none; border: 1px solid #ccc; padding: 1em; margin-top: 0.5em; }
+  .panel.active { display: block; }
+  label { display: block; margin: 0.5em 0 0.2em; font-size: 0.9em; }
+  input, select { width: 100%; padding: 0.4em; box-sizing: border-box; }
+  button.submit { margin-top: 1em; padding: 0.5em 1.2em; }
+  pre { background: #f4f4f4; padding: 1em; white-space: pre-wrap; word-break: break-word; }
+  .note { color: #555; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>One Spirit — Energy Hackathon Stage 2 (prototype)</h1>
+<p class="note">Skeleton build. Each tab calls the backend; until a model is trained the
+backend answers honestly with “model not trained yet” instead of a fake prediction.</p>
+
+<div class="tabs">
+  <button data-tab="p3" class="active">Problem 3 — AT&amp;C Loss</button>
+  <button data-tab="p6">Problem 6 — Grievances</button>
+  <button data-tab="p1">Problem 1 — Demand Forecast</button>
+</div>
+
+<div class="panel active" id="panel-p3">
+  <h2>Problem 3a — Inspection irregularity type</h2>
+  <label>Consumer ID <input id="p3-consumer" placeholder="consumer_id"></label>
+  <label>Inspection date <input id="p3-date" type="date"></label>
+  <label>Circle <input id="p3-circle"></label>
+  <label>Division <input id="p3-division"></label>
+  <label>Sub-division <input id="p3-subdiv"></label>
+  <label>Section <input id="p3-section"></label>
+  <button class="submit" onclick="callApi('/predict/s3/inspections', {
+    consumer_id: v('p3-consumer'), inspection_date: v('p3-date'),
+    circle_name: v('p3-circle'), division: v('p3-division'),
+    sub_division: v('p3-subdiv'), section: v('p3-section')}, 'out-p3a')">Predict type</button>
+  <pre id="out-p3a">Result appears here.</pre>
+
+  <h2>Problem 3b — Feeder billed energy</h2>
+  <label>Feeder name <input id="p3b-feeder" placeholder="feeder_name"></label>
+  <label>Month <input id="p3b-month" type="month"></label>
+  <label>Input energy (kWh) <input id="p3b-input" type="number" step="any"></label>
+  <button class="submit" onclick="callApi('/predict/s3/feeders', {
+    feeder_name: v('p3b-feeder'), month: v('p3b-month'),
+    input_energy_kwh: parseFloat(v('p3b-input'))}, 'out-p3b')">Predict billed energy</button>
+  <pre id="out-p3b">Result appears here.</pre>
+</div>
+
+<div class="panel" id="panel-p6">
+  <h2>Problem 6 — Complaint type</h2>
+  <label>Source
+    <select id="p6-channel">
+      <option>Call Centre</option><option>IVRS</option><option>Mobile Application</option>
+      <option>Fuse Call Centre</option><option>Customer Care Centre</option>
+      <option>Website</option><option>Chat Bot</option><option>Social Media</option>
+      <option>E-Mail</option><option>WhatsApp</option>
+    </select>
+  </label>
+  <label>Complaint date <input id="p6-date" type="date"></label>
+  <label>Complaint time <input id="p6-time" type="time"></label>
+  <label>Circle <input id="p6-circle"></label>
+  <label>Division <input id="p6-division"></label>
+  <label>Sub-division <input id="p6-subdiv"></label>
+  <label>Section <input id="p6-section"></label>
+  <label>Segment
+    <select id="p6-segment"><option>RURAL</option><option>URBAN</option></select>
+  </label>
+  <label>Category
+    <select id="p6-category">
+      <option>DOM_OTH</option><option>LT_GENPRPS</option><option>LT_PMP_AGR</option>
+      <option>LT_ALD_AGR</option><option value="SIP&lt;22KVA">SIP&lt;22KVA</option>
+      <option>LT_SPBLPRS</option><option value="MIP&lt;110KVA">MIP&lt;110KVA</option>
+      <option>HT_IND_M</option><option value="HTGNPR&lt;110">HTGNPR&lt;110</option>
+      <option>BLKSUP_DOM</option><option>DKJ</option><option>HT_ALD_AGR</option>
+      <option>HTSPPBLPRS</option><option>HT_IP_AGRI</option><option>HT_PWWSP</option>
+      <option>LT_PWWSPMP</option><option>LT_AGR_IND</option><option>LT_PUB_LIT</option>
+      <option value="HTMLFT&lt;110">HTMLFT&lt;110</option>
+      <option value="LTOWNC&lt;110">LTOWNC&lt;110</option>
+      <option>HT_ALAG_IN</option><option>LT_EV</option><option>HT_LRG_IND</option>
+      <option value="HTGNPR&gt;110">HTGNPR&gt;110</option>
+      <option value="LTGNPR&gt;110">LTGNPR&gt;110</option>
+    </select>
+  </label>
+  <button class="submit" onclick="callApi('/predict/s6', {
+    source: v('p6-channel'), complaint_date: v('p6-date'), complaint_time: v('p6-time'),
+    circle_name: v('p6-circle'), division_name: v('p6-division'),
+    sub_division_name: v('p6-subdiv'), section_name: v('p6-section'),
+    segment_rural_urban: v('p6-segment'), category: v('p6-category')}, 'out-p6')">Predict complaint type</button>
+  <pre id="out-p6">Result appears here.</pre>
+</div>
+
+<div class="panel" id="panel-p1">
+  <h2>Problem 1 — 15-minute feeder demand</h2>
+  <label>Meter code <input id="p1-meter" placeholder="METER_CODE"></label>
+  <label>Interval end time <input id="p1-time" type="datetime-local"></label>
+  <button class="submit" onclick="callApi('/predict/s1', {
+    meter_code: v('p1-meter'), interval_end_time: v('p1-time')}, 'out-p1')">Predict demand (kWh)</button>
+  <pre id="out-p1">Result appears here.</pre>
+</div>
+
+<script>
+function v(id) { return document.getElementById(id).value; }
+document.querySelectorAll('.tabs button').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.remove('active'); });
+    document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+async function callApi(endpoint, features, outId) {
+  var out = document.getElementById(outId);
+  out.textContent = 'Calling ' + endpoint + ' ...';
+  try {
+    var res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ features: features })
+    });
+    var data = await res.json();
+    out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(data, null, 2);
+  } catch (e) {
+    out.textContent = 'Request failed: ' + e;
+  }
+}
+</script>
+</body>
+</html>

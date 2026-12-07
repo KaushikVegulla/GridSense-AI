@@ -1,0 +1,68 @@
+{
+  "p3a_classifier": {
+    "best_config": "sqrt_leaves31",
+    "val_macro_f1": 0.4149,
+    "val_accuracy": 0.7929,
+    "val_per_class_f1": {
+      "DT": 0.8692,
+      "DAE": 0.5638,
+      "UUE": 0.5362,
+      "FSMTR": 0.1053,
+      "NOIRR": 0.0
+    },
+    "baseline_macro_f1": 0.239,
+    "beats_baseline": true
+  },
+  "p3a_amount": {
+    "included": true,
+    "target": "final_net_bill_amoun",
+    "val_wape_model": 0.6578,
+    "val_mae_model": 18239.2,
+    "val_wape_median_baseline": 0.7267,
+    "val_mae_median_baseline": 20149.7,
+    "zero_amount_rule": "FSMTR/NOIRR predictions set to 0 (always exactly 0 in train)"
+  },
+  "p3b": {
+    "model": "month_mean",
+    "val_wape_ratio_lgbm": 0.2175,
+    "val_loss_mae_ratio_lgbm": 14.01,
+    "val_wape_direct_lgbm": 0.2146,
+    "val_loss_mae_direct_lgbm": 14.1,
+    "val_wape_month_mean": 0.2066,
+    "val_loss_mae_month_mean": 13.54,
+    "val_wape_baseline_x0.681": 0.2154,
+    "val_loss_mae_baseline": 14.11,
+    "beats_baseline_wape": true
+  },
+  "prediction_files": {
+    "inspections": {
+      "file": "OneSpirit_S3_inspections_predictions.csv",
+      "rows": 10133,
+      "test_rows": 10140,
+      "dedup_note": "7 duplicate (consumer_id, inspection_date) keys collapsed; for key 0ffb686c9297/2025-10-24 the row with location was kept over the all-NULL-location row",
+      "amount_included": true
+    },
+    "feeders": {
+      "file": "OneSpirit_S3_feeders_predictions.csv",
+      "rows": 1514
+    }
+  },
+  "features_used": {
+    "p3a": [
+      "circle_name",
+      "division",
+      "sub_division",
+      "section",
+      "days_since_start",
+      "month",
+      "year",
+      "dom",
+      "dow"
+    ],
+    "p3b": [
+      "month (calendar month)",
+      "input_energy_kwh (as multiplier)"
+    ],
+    "leakage_note": "Only columns present in the test files were used as features. Withheld columns (irregularity, assessment amounts/units, load, supply status, categories, purpose, consumer type, billed/collected amounts) were never features. consumer_id used only as a key."
+  }
+}

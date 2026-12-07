@@ -1,0 +1,80 @@
+{
+  "p6_type_classifier": {
+    "best_config": "none_leaves31",
+    "val_macro_f1": 0.4094,
+    "val_accuracy": 0.6746,
+    "val_emergency_recall": 0.1333,
+    "val_per_class_f1": {
+      "No Power Supply-Individual": 0.786,
+      "No Power Supply-Area": 0.4516,
+      "Supply Issues": 0.0482,
+      "Meter Management": 0.9044,
+      "Billing Matters": 0.3074,
+      "Emergency": 0.1993,
+      "Meter Reading": 0.1692
+    },
+    "val_per_class_recall": {
+      "No Power Supply-Individual": 0.8671,
+      "No Power Supply-Area": 0.4218,
+      "Supply Issues": 0.0262,
+      "Meter Management": 0.9171,
+      "Billing Matters": 0.2473,
+      "Emergency": 0.1333,
+      "Meter Reading": 0.1111
+    },
+    "baseline_macro_f1": 0.297,
+    "baseline_emergency_recall": 0.0,
+    "beats_baseline": true,
+    "target_encoding": {
+      "tried": true,
+      "val_macro_f1": 0.3805,
+      "val_emergency_recall": 0.1556,
+      "used_in_final": false
+    }
+  },
+  "p6_office": {
+    "route": "type->office mapping",
+    "val_macro_f1_mapping": 0.7353,
+    "val_macro_f1_direct_best": 0.6876,
+    "val_macro_f1_direct_all": {
+      "balanced_leaves31": 0.6767,
+      "sqrt_leaves31": 0.6876
+    },
+    "baseline_macro_f1": 0.655,
+    "beats_baseline": true,
+    "deterministic_note": "Office is a deterministic function of type in both train and val."
+  },
+  "p6_resolution": {
+    "included": true,
+    "target": "resolution_hours",
+    "val_mae_model": 109.6,
+    "val_mae_per_type_median_baseline": 123.65
+  },
+  "prediction_file": {
+    "file": "OneSpirit_S6_predictions.csv",
+    "rows": 122466,
+    "test_rows": 122466,
+    "resolution_included": true
+  },
+  "features_used": {
+    "all": [
+      "source",
+      "circle_name",
+      "division_name",
+      "sub_division_name",
+      "section_name",
+      "segment_rural_urban",
+      "category",
+      "days_since_start",
+      "month",
+      "year",
+      "dom",
+      "dow",
+      "hour",
+      "minute",
+      "is_weekend"
+    ],
+    "target_encoding_columns": [],
+    "leakage_note": "Only columns present in the test file were used as features. Withheld columns (complaint_type, complaint_sub_type, complaint_status, completion dates/times, office_that_resolved_it) were never features. complaint_id used only as a key. Target-encoding maps were computed from train only for validation and from train+val for the final model."
+  }
+}
