@@ -24,7 +24,13 @@ Trained artifacts and their formats (see S3/train_s3.py):
   S6/models/p6_resolution_regressor.pkl — dict {"model", ...} on base
       features + predicted type; present only if it beat the
       per-type-median baseline on validation.
-  S1/models/forecast_model.pkl        — not trained yet.
+  S1/models/forecast_model.pkl        — dict {"model", "feature_order", "cols",
+      "cat_idx", "encodings", "config", "target", "lag_mask_rate", "profiles",
+      "meter_to_feeder"}; LightGBM regression on log1p(Int-kWh-I) with
+      calendar + meter/feeder + lag (1/7/28d, fallback = slot profile) +
+      profile features (built by app/features.s1_features, mirroring
+      S1/train_s1.py). Lags come from the request when provided, else the
+      meter's slot-profile median is used.
 """
 from pathlib import Path
 
@@ -35,7 +41,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.features import feed_features, insp_features, s6_features
+from app.features import feed_features, insp_features, s1_features, s6_features
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODELS = {
@@ -215,8 +221,27 @@ def predict_s6(req: PredictRequest):
 
 @app.post("/predict/s1")
 def predict_s1(req: PredictRequest):
-    """P1: predict 15-min feeder demand (kWh import)."""
-    return _generic_predict("s1", "s1", req)
+    """P1: predict 15-min feeder demand (kWh import) for one meter + interval.
+
+    Features are built by app/features.s1_features, mirroring S1/train_s1.py.
+    Lag values (lag1_kwh / lag7_kwh / lag28_kwh) are optional in the request:
+    when absent they fall back to the meter's slot-profile median, exactly as
+    in training.
+    """
+    art = _load_artifact("s1")
+    if art is None:
+        raise _not_trained("s1")
+    try:
+        X = s1_features(req.features, art)
+        pred = float(art["model"].predict(X)[0])
+        if art.get("target") == "log1p":
+            pred = float(np.expm1(pred))
+        pred = max(pred, 0.0)
+        return {"status": "ok", "problem": "s1", "pred_kwh_import": round(pred, 4)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # honest failure, never a made-up number
+        raise HTTPException(status_code=500, detail={"status": "error", "message": str(exc)})
 
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")

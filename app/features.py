@@ -126,3 +126,68 @@ def s6_features(raw, art):
         te_parts.append(np.asarray(rates.get(v, prior), dtype=np.float64).reshape(1, -1))
     X_model = np.hstack([X_base] + te_parts) if te_parts else X_base
     return X_base, X_model
+
+
+# ---------------------------------------------------------------- Problem 1
+S1_REF_DATE = np.datetime64("2025-10-01")
+S1_FEAT_ORDER = ["meter_idx", "feeder_idx", "slot", "dow", "dom", "month", "days_since_start",
+                 "lag1", "lag7", "lag28", "lag1_missing", "lag7_missing", "lag28_missing",
+                 "prof_slot", "prof_slot_dow", "prof_meter"]
+
+
+def _parse_dt(value):
+    """'YYYY-MM-DDTHH:MM' (HTML datetime-local) or 'YYYY-MM-DD HH:MM:SS' -> datetime64[s]."""
+    return np.datetime64(str(value).replace("T", " ")[:19], "s")
+
+
+def s1_features(raw, art):
+    """One 15-min interval (raw dict) -> feature row in art["feature_order"].
+
+    Mirrors S1/train_s1.py assemble() exactly: calendar from the timestamp,
+    meter/feeder categoricals from the artifact encodings, lag values from the
+    request when provided (lag1_kwh / lag7_kwh / lag28_kwh) else the meter's
+    slot-profile median, and profile features from the artifact's profile
+    tables (computed from train+val). Unknown meters fall back to the global
+    median for all profile features.
+    """
+    dt = _parse_dt(raw.get("interval_end_time"))
+    day = dt.astype("datetime64[D]")
+    days = int(day.astype(int))
+    secs = int((dt - day).astype("timedelta64[s]").astype(int))
+    slot = (secs // 900) % 96
+    dow = (days + 3) % 7  # 1970-01-01 was a Thursday; (days+3)%7 -> Mon=0
+    month_start_days = int(day.astype("datetime64[M]").astype("datetime64[D]").astype(int))
+    dom = days - month_start_days + 1
+    month = int(day.astype("datetime64[M]").astype(int) % 12) + 1
+    days_since_start = float(days - int(S1_REF_DATE.astype(int)))
+    enc = art["encodings"]
+    meter_code = raw.get("meter_code")
+    meter_idx = enc["meter_code"].get(str(meter_code), len(enc["meter_code"]))
+    feeder_id = art.get("meter_to_feeder", {}).get(str(meter_code))
+    feeder_idx = enc["feeder_mask_id"].get(feeder_id, len(enc["feeder_mask_id"])) \
+        if feeder_id is not None else len(enc["feeder_mask_id"])
+    prof = art["profiles"]
+    if meter_idx < len(prof["prof_slot"]):
+        ps = float(prof["prof_slot"][meter_idx, slot])
+        psd = float(prof["prof_slot_dow"][meter_idx, dow, slot])
+        pm = float(prof["prof_meter"][meter_idx])
+    else:
+        g = float(prof["global_median"])
+        ps, psd, pm = g, g, g
+    lags, miss = [], []
+    for key in ("lag1_kwh", "lag7_kwh", "lag28_kwh"):
+        v = raw.get(key)
+        try:
+            fv = float(v) if v not in (None, "") else None
+        except (TypeError, ValueError):
+            fv = None
+        if fv is None or not np.isfinite(fv):
+            lags.append(ps)
+            miss.append(1.0)
+        else:
+            lags.append(fv)
+            miss.append(0.0)
+    row = [float(meter_idx), float(feeder_idx), float(slot), float(dow), float(dom),
+           float(month), days_since_start] + lags + miss + [ps, psd, pm]
+    X = np.array([row], dtype=np.float64)
+    return X[:, art["cols"]]

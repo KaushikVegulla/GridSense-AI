@@ -99,8 +99,15 @@ backend answers honestly with “model not trained yet” instead of a fake pred
   <h2>Problem 1 — 15-minute feeder demand</h2>
   <label>Meter code <input id="p1-meter" placeholder="METER_CODE"></label>
   <label>Interval end time <input id="p1-time" type="datetime-local"></label>
+  <p class="note">Optional: same-slot load (kWh) from earlier days. Leave blank and the
+  meter's typical load for that slot is used instead.</p>
+  <label>Same-slot load 28 days earlier (kWh) <input id="p1-lag28" type="number" step="any"></label>
+  <label>Same-slot load 7 days earlier (kWh) <input id="p1-lag7" type="number" step="any"></label>
+  <label>Same-slot load 1 day earlier (kWh) <input id="p1-lag1" type="number" step="any"></label>
   <button class="submit" onclick="callApi('/predict/s1', {
-    meter_code: v('p1-meter'), interval_end_time: v('p1-time')}, 'out-p1')">Predict demand (kWh)</button>
+    meter_code: v('p1-meter'), interval_end_time: v('p1-time'),
+    lag28_kwh: v('p1-lag28') || null, lag7_kwh: v('p1-lag7') || null,
+    lag1_kwh: v('p1-lag1') || null}, 'out-p1')">Predict demand (kWh)</button>
   <pre id="out-p1">Result appears here.</pre>
 </div>
 
