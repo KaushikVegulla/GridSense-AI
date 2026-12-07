@@ -344,10 +344,46 @@ are uploaded, so this is not a complete delivery yet:**
 - The local 101 MB `.deps-cache/` and `DEPENDENCIES.md` are excluded
   (now also in `.gitignore`) and were never pushed.
 
+## P1 verification (added 7 Dec 2026, ~13:15 IST — after P1 was built)
+
+- **P1 built and verified:** final config `direct_leaves63_lagmask50`
+  (600-tree refit on a seeded 50% train+val sample). Test-pattern val
+  WAPE **0.2480** vs 28-day-lag baseline 0.2743; raw val WAPE 0.2058,
+  masked-val 0.2497. The test-pattern metric (lags masked per October
+  availability) is the honest headline; expected test WAPE ≈ 0.25.
+- **Sweep reproduced exactly:** re-running the winning config on
+  train-only (400 trees) reproduced the sweep numbers to 4 decimals
+  (0.2058 / 0.2497 / 0.2480), confirming determinism. Per-month:
+  Aug test-pattern 0.2327, Sep 0.2700, Oct 0.2352 (1,300 rows only).
+- **Prediction file independently verified** (DuckDB, separate script):
+  3,771,493 rows; 0 duplicate keys; 0 nulls; 0 negatives; keys match
+  test exactly (0 missing, 0 extra). Min 0.0, median 0.6288, mean
+  1.1022, max 13.3167.
+- **App spot-check:** `/predict/s1` for test row XXX100158 /
+  2026-10-12 23:45 returned 0.5453, exactly the batch value (diff 0.0).
+  Unknown meter returns the global-median fallback (0.6282), no crash.
+- **Live test (fresh server, 7 Dec 2026):** `GET /health` 200 with
+  `s1: true`; `POST /predict/s1` 200 with and without lags; S3/S6
+  endpoints re-tested 200 — no regression. (The 503 line above is now
+  historical: P1 is trained.)
+- **Two verification mistakes caught and fixed, not hidden:** (1) a
+  first per-month eval used a global searchsorted across meters, so all
+  lags came back missing and masked == raw — the numbers were discarded
+  and the eval was redone with the training script's own per-meter
+  `compute_lags`; (2) evaluating the final train+val refit on val gave
+  WAPE 0.1655, which is in-sample and is NOT quoted anywhere as a
+  validation result — all val metrics quoted are from the train-only
+  sweep model.
+- **Known limits carried over:** training rows are a seeded sample
+  (52%/50%) — full-data refit is the first upgrade candidate; no
+  weather/holidays; no automated tests/CI (same gap as P3/P6).
+
 ## Still below AIR-1 standard (honest gaps)
 
-- **P1 not built:** `/predict/s1` is an honest 503. A forecaster (WAPE vs
-  the 0.274 same-slot baseline) is the next build; jury demo 4–5 Jan 2027.
+- **P1 built — remaining gaps:** expected test WAPE ≈ 0.25 (not 0.21);
+  September is the hard month (test-pattern 0.2700); training on a
+  seeded 50% sample, not full data; no weather/holidays. Jury demo
+  4–5 Jan 2027.
 - **P3a NOIRR F1 0.0, FSMTR 0.105:** only 34 train rows combined; no
   test-available feature is known to separate them. Acceptable, stated.
 - **P6 Supply Issues recall 0.026, Emergency recall 0.133** (winner
