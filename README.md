@@ -1,154 +1,296 @@
-# GridSense-AI
+<div align="center">
 
-One Spirit's entry for the Odisha Energy Innovation Hackathon 2027:
-AI for power distribution — 15-min feeder demand forecasting, AT&C loss
-& theft detection, and consumer grievance intelligence on masked TPCODL
-data. LightGBM + FastAPI. (Masked datasets are NOT in this repo.)
+# ⚡ GridSense-AI
 
-Solo team **One Spirit** (Kaushik). Working prototype + trained models +
-prediction files + final deck + 3-minute demo video. Build order: P3
-first, then P6, then P1.
+### One grid. Three predictions. Zero invented numbers.
 
-## Stage 2 — layout
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![LightGBM](https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-11%20passing-success?style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+
+**Team One Spirit's entry for the Odisha Energy Innovation Hackathon 2027** —
+AI for power distribution, built on masked TPCODL data:
+15-minute feeder demand forecasting, AT&C loss & theft detection,
+and consumer grievance intelligence.
+
+[🚀 Live Demo](https://gridsense-ai-gnme.onrender.com) •
+[🎯 The Three Problems](#-the-three-problems) •
+[📸 Screenshots](#-screenshots) •
+[📊 Results](#-results) •
+[🛠️ Run It Locally](#️-run-it-locally) •
+[🧪 Tests](#-tests)
+
+</div>
+
+---
+
+## 🌐 Live Demo
+
+**[gridsense-ai-gnme.onrender.com](https://gridsense-ai-gnme.onrender.com)** — the working
+prototype, deployed from this repo (`main`). All three models are live;
+try the sample values listed under [Screenshots](#-screenshots) and you
+will get exactly the numbers shown there.
+*(Free-tier hosting: the first load after idle can take ~50 seconds.)*
+
+Health check: [`/health`](https://gridsense-ai-gnme.onrender.com/health)
+returns every model flag `true`.
+
+---
+
+## 🎯 The Three Problems
+
+| # | Problem | What GridSense predicts | Headline result (validation) |
+|---|---------|------------------------|------------------------------|
+| **P1** | Demand forecasting | Next 15-minute load (kWh) for an 11 kV feeder meter | WAPE **0.2480** vs 0.2743 baseline |
+| **P3** | AT&C loss & theft | Inspection irregularity type + assessed bill amount; feeder billed energy | Macro-F1 **0.415** vs 0.239 baseline |
+| **P6** | Grievance intelligence | Complaint type, resolving office, and resolution time | Macro-F1 **0.409** vs 0.297 baseline |
+
+Every figure above is computed from the masked data — see
+[Results](#-results) for the full tables, including the classes the
+models are honestly weak on.
+
+---
+
+## 📸 Screenshots
+
+All screenshots are from the live app, using the same sample inputs
+verified against the batch prediction files (see `AUDIT.md`).
+
+### Problem 3 — AT&C Loss: inspection outcome + feeder billed energy
+
+<img src="docs/screenshots/problem3-atc-loss.png" alt="Problem 3 tab: inspection prediction and feeder billed-energy prediction with results" width="900">
+
+Two tools in one tab. **Top (P3a):** an inspection in Circle I BBSR on
+2025-10-15 is classified **DT** with an assessed bill of **₹18,078** —
+the model first predicts the irregularity type, then a second model
+chained on that prediction estimates the amount. **Bottom (P3b):** a
+feeder that took in 1,000,000 kWh in October 2025 is predicted to bill
+**706,751.05 kWh** — a month-mean billed/input ratio learned from the
+data, which beat both LightGBM variants tried for this target.
+
+### Problem 6 — Grievances: type, office, and resolution time in one call
+
+<img src="docs/screenshots/problem6-grievances.png" alt="Problem 6 tab: complaint type, resolving office and resolution hours prediction" width="900">
+
+A Call Centre complaint (URBAN, domestic category) is routed end-to-end:
+predicted type **No Power Supply-Individual**, resolving office
+**Section Office**, expected resolution **46.25 hours**. The office is
+not a second guess — in the data it is a deterministic function of the
+complaint type, so the app maps type → office (validation macro-F1
+0.735) instead of training a weaker direct classifier.
+
+### Problem 1 — Demand Forecast: one meter, one 15-minute slot
+
+<img src="docs/screenshots/problem1-demand-forecast.png" alt="Problem 1 tab: 15-minute demand forecast for meter XXX100158" width="900">
+
+Meter **XXX100158**, interval ending **2026-10-12 23:45** → **0.5453
+kWh**. This exact value appears in the independently verified batch
+prediction file (3,771,493 test rows), so the app and the file agree to
+the last decimal. Leave the lag fields blank — as here — and the model
+falls back to the meter's typical load for that time slot, which is
+what makes October forecasts possible when recent history is missing.
+
+---
+
+## 📊 Results
+
+Validation protocol for all three: train on the train split, evaluate
+on the validation split, compare against a stated baseline. Full
+detail in `S1/report.md`, `S3/report.md`, `S6/report.md` and the
+`metrics.json` beside each model.
+
+### P1 — Demand forecast (`direct_leaves63_lagmask50`)
+
+| Metric | GridSense | 28-day-lag baseline |
+|--------|-----------|---------------------|
+| Test-pattern val WAPE | **0.2480** | 0.2743 |
+| Raw val WAPE | 0.2058 | — |
+| MAE | **0.2784 kWh** | 0.3068 kWh |
+
+The test-pattern metric masks lag features the way October test data
+actually arrives (lag-28 exists only Oct 1–3, lag-7 only Oct 1–7,
+lag-1 only Oct 1). Training with 50% lag-masking is what makes this
+work: without it, masked WAPE degrades to 0.3128. Prediction file
+independently verified: 3,771,493 rows, keys match test exactly,
+no duplicates, nulls, or negatives.
+
+### P3 — AT&C loss & theft
+
+| Model | GridSense | Baseline |
+|-------|-----------|----------|
+| P3a irregularity classifier (macro-F1) | **0.415** | 0.239 |
+| P3a assessed amount (WAPE) | **0.658** | 0.727 (median) |
+| P3b feeder billed energy (WAPE) | **0.207** | 0.215 |
+
+Per-class F1 (P3a): DT 0.869, DAE 0.564, UUE 0.536, FSMTR 0.105,
+NOIRR 0.0 — stated plainly: the two rarest classes have only 34 train
+rows combined, and no test-available feature separates them yet.
+Prediction files: 10,133 inspection rows + 1,514 feeder rows,
+keys match test exactly.
+
+### P6 — Grievance intelligence
+
+| Model | GridSense | Baseline |
+|-------|-----------|----------|
+| Complaint type (macro-F1) | **0.409** | 0.297 |
+| Resolving office via type→office map (macro-F1) | **0.735** | 0.655 |
+| Resolution time (MAE) | **109.6 h** | 123.7 h (per-type median) |
+
+Emergency complaints: recall 0.133 where the baseline catches none —
+still the weakest class, and an alternate configuration that trades
+0.002 macro-F1 for 0.360 Emergency recall is documented in `AUDIT.md`
+as the first upgrade-round decision. Prediction file: 122,466 rows,
+keys match test exactly.
+
+---
+
+## 🧠 How It Works
 
 ```
-.                        — repo root (the Stage 2 tree)
+masked TPCODL data (kept OUTSIDE this repo, always)
+        │
+        ▼
+S1/ S3/ S6 training scripts ── leakage-safe features only:
+        │                      nothing recorded at/after the outcome
+        ▼                      is ever a feature
+model artifacts (.pkl) + metrics.json + report.md
+        │
+        ▼
+FastAPI app ── app/features.py rebuilds each training feature row
+        │      exactly, so train and serve can never drift apart
+        ▼
+one static page, three tabs — one per problem
+```
+
+Three design decisions worth knowing:
+
+- **Lag-masking (P1).** October test rows arrive with most lag history
+  missing, so the forecaster is *trained* with half its lag values
+  randomly replaced by slot-profile medians — it learns to forecast
+  with or without history.
+- **Chained amount model (P3a).** The bill-amount regressor consumes
+  the classifier's *predicted* class, never the true one — the same
+  information available at serving time. Classes that are always ₹0
+  in train (FSMTR, NOIRR) are post-processed to exactly ₹0.
+- **Mapping beats a model (P6).** Resolving office is a deterministic
+  function of complaint type in the data (oracle macro-F1 1.0000), so
+  a learned type→office mapping outperforms a direct office
+  classifier. The simpler, truer structure wins.
+
+---
+
+## 🗂️ Project Layout
+
+```
+.
 ├── README.md            — this file
-├── requirements.txt     — fastapi, uvicorn, duckdb, scikit-learn, lightgbm, pandas, numpy, joblib
-├── run.sh               — starts the prototype backend on http://127.0.0.1:8000
-├── .gitignore           — data NEVER goes into a repo (datasets/, *.parquet, raw *.csv)
-├── .venv/               — project virtualenv (created by setup; not committed)
-├── common/              — shared code
-│   ├── data.py          — DuckDB helpers: read parquet splits in place, list columns, count rows
-│   ├── metrics.py       — official metrics: WAPE, MAE, macro-F1, per-class F1/recall, loss-% MAE
-│   └── predict.py       — validate a prediction file against test keys, then write it
-├── app/                 — prototype web app (FastAPI + one static page)
-│   ├── main.py          — endpoints; loads a model artifact if trained, else honest 503
-│   ├── features.py      — feature builders that mirror the training scripts exactly
-│   └── static/index.html — three tabs (Problem 3 / 6 / 1), plain forms calling the API
-├── S3/                  — Problem 3 (AT&C Loss) — MODELS TRAINED, see below
-│   ├── train_s3.py      — training script (LightGBM, leakage-safe)
-│   ├── models/          — p3a_classifier.pkl, p3a_amount_regressor.pkl, p3b_regressor.pkl
-│   ├── predictions/     — OneSpirit_S3_inspections_predictions.csv (10,133 rows)
-│   │                      OneSpirit_S3_feeders_predictions.csv (1,514 rows)
-│   ├── metrics.json     — validation metrics vs baselines
-│   └── report.md        — validation metrics, features used, prediction-file validation
-├── S6/                  — Problem 6 (Grievances) — MODELS TRAINED, see below
-├── S1/                  — Problem 1 (Demand Forecast) — trained, see S1/report.md
-├── tests/               — pytest suite (app endpoints + metric helpers)
-└── .github/workflows/   — CI: runs the test suite on push / pull request
+├── AUDIT.md             — full self-audit: findings, fixes, live verification
+├── requirements.txt     — pinned runtime versions (models are version-sensitive)
+├── requirements-dev.txt — pytest + httpx (tests only)
+├── run.sh               — starts the app on http://127.0.0.1:8000
+├── common/              — shared helpers
+│   ├── data.py          — DuckDB readers for the masked parquet splits
+│   ├── metrics.py       — official metrics: WAPE, MAE, macro-F1, loss-% MAE
+│   └── predict.py       — prediction-file validation against test keys
+├── app/                 — the prototype web app
+│   ├── main.py          — one endpoint per problem; honest 503 if untrained
+│   ├── features.py      — feature builders mirroring the training scripts
+│   └── static/index.html — three tabs (Problem 3 / 6 / 1)
+├── S1/                  — Problem 1: training scripts, model, metrics, report
+├── S3/                  — Problem 3: training script, models, predictions, report
+├── S6/                  — Problem 6: training script, models, predictions, report
+├── tests/               — pytest suite (endpoints + metric helpers)
+└── docs/screenshots/    — the screenshots above, from the live app
 ```
 
-Raw masked datasets live OUTSIDE this tree in `files/datasets/`
-(S1/statement_1, S3/statement_3, S6/statement_6). Nothing here copies
-them. Delete all datasets by 31 Jan 2027 (NDA terms).
+---
 
-## How to run
+## 🛠️ Run It Locally
+
+**Requirements:** Python 3.12. Versions are pinned in
+`requirements.txt` on purpose — pickled LightGBM / scikit-learn
+models may not load under other versions.
 
 ```bash
+git clone https://github.com/KaushikVegulla/GridSense-AI.git
+cd GridSense-AI
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-bash run.sh         # backend on http://127.0.0.1:8000 (bash, since the
-                    # file is committed without the executable bit)
+bash run.sh
 ```
 
-Run the automated tests (endpoint + metric checks, incl. the verified
-P1/P3b reference values from AUDIT.md):
-
-```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest -q
-```
-
-Open http://127.0.0.1:8000 in a browser, or check health:
+Open http://127.0.0.1:8000, or check health:
 
 ```bash
 curl http://127.0.0.1:8000/health
-# after P6 is trained:
 # {"status":"ok","models":{"s3_inspections":true,"s3_amount":true,
 #  "s3_feeders":true,"s6":true,"s6_office":true,"s6_office_clf":false,
 #  "s6_res":true,"s1":true}}
-# (s6_res is true only if the resolution regressor beat its baseline;
-# s1 is true now that Problem 1 is trained (7 Dec 2026). An untrained endpoint
-# answers 503 "not trained yet" instead of a fake prediction.)
 ```
 
-## Honesty rules (non-negotiable)
+`s6_office_clf: false` is expected — office comes from the
+type→office mapping, not a direct classifier. An endpoint whose
+model is missing answers `503 {"status": "not_trained", ...}` —
+never a made-up prediction.
 
-- **No invented numbers.** Every figure in a deck, report or the app is
-  computed from the masked data or labelled "to be computed".
-- **No fake predictions.** An endpoint with no trained model answers
-  HTTP 503 `{"status": "not_trained", ...}` — never a made-up value.
-- **No leakage.** A model may ONLY use features that also exist in the
-  test split. Anything recorded at/after the outcome (inspection
-  results, assessment amounts, billed/collected energy, complaint
-  type/office) is withheld in test and must never be a feature.
-- **No data in a repo.** `.gitignore` excludes `datasets/`,
-  `*.parquet` and raw CSVs. Prediction files are the only CSV outputs,
-  and they contain predictions + keys, never raw data.
+---
 
-## Status
+## 🧪 Tests
 
-### Problem 3 — DONE (models trained, app serving them)
-Validation (train on train, evaluate on val), from `S3/metrics.json`
-(retrained 7 Dec 2026 after the day-of-month fix):
-- **P3a classifier:** val macro-F1 **0.415** vs baseline 0.239
-  (per-class F1: DT 0.869, DAE 0.564, UUE 0.536, FSMTR 0.105, NOIRR 0.0).
-- **P3a amount regressor:** val WAPE **0.658** vs median baseline 0.727
-  (MAE ₹18,239 vs ₹20,150) — included in predictions. FSMTR/NOIRR
-  predictions are set to ₹0 (always exactly ₹0 in train).
-- **P3b billed energy:** month-mean billed/input ratio, val WAPE **0.207**
-  vs baseline 0.215 (loss-% MAE 13.5 vs 14.1 pts) — the simple rule
-  beats both LightGBM variants (ratio 0.218, direct 0.215).
-- Prediction files validated: 10,133 inspection rows (7 duplicate test
-  keys collapsed) and 1,514 feeder rows; keys match test exactly.
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest -q     # 11 passed
+```
 
-### Problem 6 — DONE (models trained, app serving them)
-Validation (train on train, evaluate on val), from `S6/metrics.json`
-(retrained 7 Dec 2026 after the day-of-month and NaT fixes):
-- **P6 complaint type:** val macro-F1 **0.409** vs baseline 0.297
-  (per-class F1: No Power Supply-Individual 0.786, Area 0.452,
-  Supply Issues 0.048, Meter Management 0.904, Billing Matters 0.307,
-  Emergency 0.199, Meter Reading 0.169). Emergency recall 0.133
-  (baseline 0.0).
-- **P6 resolving office:** type→office mapping, val macro-F1 **0.735**
-  vs baseline 0.655 (direct classifier 0.688).
-- **P6 resolution hours:** val MAE **109.6 h** vs per-type-median
-  baseline 123.7 h — included in predictions.
-- Prediction file validated: 122,466 rows; keys match test exactly.
+The endpoint tests encode the verified live values as regression
+anchors — the P1 batch-file value (0.5453), the P3b month-mean
+ratios, the P6 office-equals-mapping invariant, and the day-of-month
+regression from the audit. CI runs the same suite on every push and
+pull request (`.github/workflows/ci.yml`).
 
-### Problem 1 — DONE (model trained, app serving it)
-Validation (train on train, evaluate on val), from `S1/metrics.json`
-(built 7 Dec 2026; two-phase sweep, final config
-`direct_leaves63_lagmask50`):
-- **Test-pattern val WAPE 0.2480** vs 28-day-lag baseline 0.2743 — the
-  honest October estimate (lags masked per Oct availability: lag28 only
-  Oct 1–3, lag7 only Oct 1–7, lag1 only Oct 1). Raw val WAPE 0.2058,
-  masked-val WAPE 0.2497. MAE 0.2784 kWh vs baseline 0.3068.
-- Lag-masking (50% of lag values replaced by the slot-profile median in
-  training) is what makes October work: without it, masked-val WAPE is
-  0.3128. Direct target beats log1p (0.2016 vs 0.2234 raw val).
-- Prediction file validated independently: 3,771,493 rows, keys match
-  test exactly (0 missing / 0 extra / 0 dupes / 0 nulls / 0 negatives).
-- Training rows are a seeded sample (52% train for the sweep, 50%
-  train+val for the final refit) — memory limit of this VM, documented
-  in `S1/report.md` and `S1/metrics.json`. Full-data refit is the first
-  upgrade candidate.
+---
 
-## Upgrade path
+## 🔒 Honesty Rules (non-negotiable)
 
-1. **P3 (done):** models in `S3/models/` are loaded by the app's
-   `/predict/s3/*` endpoints. Next upgrade: beat the P3b baseline by a
-   real margin, improve FSMTR/NOIRR recall.
-2. **P6:** `S6/train_s6.py` trains the type classifier, saves
-   `S6/models/p6_type_classifier.pkl` (+ `p6_office_mapping.pkl` and,
-   if it beats the baseline, `p6_resolution_regressor.pkl`), and the
-   app's `/predict/s6` serves them via `app/features.s6_features` —
-   same pattern as P3. Predictions go to `S6/predictions/`.
-3. **P1 (done):** `S1/train_s1.py` (phase 1) + `S1/train_s1_phase2.py`
-   (phase 2, direct family), model `S1/models/forecast_model.pkl`,
-   served by `/predict/s1` via `app/features.s1_features`. Predictions
-   in `S1/predictions/OneSpirit_S1_predictions.csv`. Next upgrade:
-   full-data refit on a bigger machine, lag-mask rate sweep.
-4. **Finish:** final deck, technical note, 3-minute demo video,
-   GitHub repo with code only (never data).
+- **No invented numbers.** Every figure in this README, the reports,
+  or the app is computed from the masked data or labelled
+  "to be computed".
+- **No fake predictions.** An untrained endpoint answers HTTP 503 —
+  never a plausible-looking guess.
+- **No leakage.** A model may only use features that also exist in
+  the test split. Anything recorded at or after the outcome
+  (inspection results, assessment amounts, billed energy, complaint
+  type/office) is withheld in test and is never a feature.
+- **No data in this repo.** `.gitignore` excludes `datasets/`,
+  `*.parquet`, and raw CSVs. Prediction files are the only CSV
+  outputs, and they contain predictions + keys, never raw data.
+  The masked datasets are deleted by **31 Jan 2027** (NDA terms).
+
+---
+
+## 🚧 Known Limits & Upgrade Path
+
+- **P1** trains on a seeded 50% sample (a full-matrix fit runs out of
+  memory on a small VM) — a full-data refit on a bigger machine is
+  the first upgrade candidate, followed by a lag-mask-rate sweep and
+  weather/holiday features (none were supplied).
+- **P3a** cannot yet separate FSMTR / NOIRR (34 train rows combined).
+  Next: beat the P3b month-mean rule by a real margin, not just match
+  it.
+- **P6** Emergency recall (0.133) vs macro-F1 is an open trade-off —
+  the alternate configuration is documented in `AUDIT.md`.
+- **P1's prediction file** (3,771,493 rows) is verified on disk but
+  travels with the hackathon submission rather than this repo — it is
+  too large for a normal git push.
+
+---
+
+<div align="center">
+
+**GridSense-AI** · Team **One Spirit** (solo — Kaushik) ·
+Odisha Energy Innovation Hackathon 2027 · MIT License
+
+</div>
