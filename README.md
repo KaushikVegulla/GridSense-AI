@@ -12,7 +12,7 @@ first, then P6, then P1.
 ## Stage 2 — layout
 
 ```
-stage2/
+.                        — repo root (the Stage 2 tree)
 ├── README.md            — this file
 ├── requirements.txt     — fastapi, uvicorn, duckdb, scikit-learn, lightgbm, pandas, numpy, joblib
 ├── run.sh               — starts the prototype backend on http://127.0.0.1:8000
@@ -33,8 +33,10 @@ stage2/
 │   │                      OneSpirit_S3_feeders_predictions.csv (1,514 rows)
 │   ├── metrics.json     — validation metrics vs baselines
 │   └── report.md        — validation metrics, features used, prediction-file validation
-├── S6/                  — Problem 6 (Grievances) — placeholder, see S6/README.md
-└── S1/                  — Problem 1 (Demand Forecast) — trained, see S1/report.md
+├── S6/                  — Problem 6 (Grievances) — MODELS TRAINED, see below
+├── S1/                  — Problem 1 (Demand Forecast) — trained, see S1/report.md
+├── tests/               — pytest suite (app endpoints + metric helpers)
+└── .github/workflows/   — CI: runs the test suite on push / pull request
 ```
 
 Raw masked datasets live OUTSIDE this tree in `files/datasets/`
@@ -44,11 +46,18 @@ them. Delete all datasets by 31 Jan 2027 (NDA terms).
 ## How to run
 
 ```bash
-cd stage2
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 bash run.sh         # backend on http://127.0.0.1:8000 (bash, since the
                     # file is committed without the executable bit)
+```
+
+Run the automated tests (endpoint + metric checks, incl. the verified
+P1/P3b reference values from AUDIT.md):
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest -q
 ```
 
 Open http://127.0.0.1:8000 in a browser, or check health:

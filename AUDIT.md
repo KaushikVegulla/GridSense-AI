@@ -393,3 +393,56 @@ are uploaded, so this is not a complete delivery yet:**
   not in the repo); no CI. The repo is reproducible (pinned
   requirements + run.sh) but not test-covered.
 
+
+---
+
+# Continuation — 8 Dec 2026 (fresh-clone verification + tests/CI)
+
+## Fresh clone verified end-to-end (closes the Part 2 delivery concern)
+
+The 7 model/prediction files that were missing at the Part 2 push have
+since been uploaded (commits 813c08a–a144494). On 8 Dec 2026 the repo was
+cloned fresh, a clean venv was built from the pinned `requirements.txt`,
+and the app was live-tested:
+
+- `GET /health` → 200, all trained models `true` (`s6_office_clf: false`
+  is expected — office is served via the type→office mapping).
+- `POST /predict/s3/inspections` → 200 (DT + amount).
+- `POST /predict/s3/feeders` → 200, Oct 2025: **706,751.05** kWh and
+  Apr 2026: **597,818.14** kWh on 1,000,000 kWh input — identical to the
+  pre-push audit values.
+- `POST /predict/s6` → 200 (type + office + resolution hours).
+- `POST /predict/s1` → 200; test row XXX100158 / 2026-10-12 23:45 →
+  **0.5453**, exactly the verified batch value; unknown meter → **0.6282**
+  global-median fallback, no crash.
+
+So a fresh clone now serves every endpoint — the app is a complete
+delivery, not code-only.
+
+## Automated tests + CI added (closes the "no tests / no CI" gap)
+
+- `tests/test_app.py` — endpoint tests encoding the checks above as
+  regression anchors (health, index page, P3a class/amount, P3b
+  month-mean ratios, P6 office == deterministic mapping of predicted
+  type, P1 known-meter batch value, P1 unknown-meter fallback, and the
+  Finding 5 `dom` regression).
+- `tests/test_metrics.py` — unit tests for `common/metrics.py`
+  (WAPE / MAE / macro-F1 on known values).
+- `requirements-dev.txt` — pytest + httpx (test-only).
+- `.github/workflows/ci.yml` — runs the suite on push / pull request.
+- Local result: **11 passed** (Python 3.12, pinned requirements).
+- README stale lines fixed in the same round: S6 is no longer labelled
+  a placeholder, the layout root is the repo root (not `stage2/`), and
+  the test instructions are documented.
+
+## Still open (unchanged from the list above)
+
+- P1 full-data refit (needs a bigger machine; datasets are not on this
+  VM and must be deleted by 31 Jan 2027 per NDA).
+- P6 winner-vs-sqrt config decision (Emergency recall 0.133 vs 0.360
+  for −0.002 macro-F1) — jury-value call, left to the upgrade round.
+- `S1/predictions/OneSpirit_S1_predictions.csv` (3,771,493 rows) is
+  verified on disk but not in this repo (too large for a normal git
+  push); it travels with the hackathon submission, not GitHub.
+- Final deck, technical note, 3-minute demo video (jury demo 4–5 Jan
+  2027).
