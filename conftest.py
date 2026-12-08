@@ -1,1 +1,2 @@
-IyBFbnN1cmVzIHRoZSByZXBvIHJvb3QgaXMgb24gc3lzLnBhdGggc28gYGltcG9ydCBhcHAuLi5gIC8gYGltcG9ydCBjb21tb24uLi5gCiMgd29yayB3aGVuIHB5dGVzdCBpcyBydW4gZnJvbSB0aGUgcmVwbyByb290Lgo=
+# Ensures the repo root is on sys.path so `import app...` / `import common...`
+# work when pytest is run from the repo root.
