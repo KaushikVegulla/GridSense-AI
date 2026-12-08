@@ -1,1 +1,126 @@
-IiIiQXV0b21hdGVkIHRlc3RzIGZvciB0aGUgR3JpZFNlbnNlLUFJIFN0YWdlIDIgcHJvdG90eXBlIGFwcC4KClRoZXNlIGVuY29kZSB0aGUgbGl2ZSBjaGVja3MgdGhhdCB3ZXJlIHByZXZpb3VzbHkgZG9uZSBieSBoYW5kIChzZWUKQVVESVQubWQpOiBhIGZyZXNoIGNsb25lIG11c3Qgc2VydmUgZXZlcnkgdHJhaW5lZCBtb2RlbCwgdGhlIFAzYgptb250aC1tZWFuIHJ1bGUgbXVzdCByZXByb2R1Y2UgaXRzIGtub3duIHJhdGlvcywgdGhlIFAxIGVuZHBvaW50IG11c3QKcmVwcm9kdWNlIHRoZSBpbmRlcGVuZGVudGx5IHZlcmlmaWVkIGJhdGNoIHByZWRpY3Rpb24gZm9yIGEga25vd24gdGVzdApyb3csIGFuZCB1bmtub3duIG1ldGVycyBtdXN0IGZhbGwgYmFjayB0byB0aGUgZ2xvYmFsIG1lZGlhbiBpbnN0ZWFkIG9mCmNyYXNoaW5nLiBFeHBlY3RlZCB2YWx1ZXMgYmVsb3cgYXJlIHRha2VuIGZyb20gdGhlIHRyYWluZWQgYXJ0aWZhY3RzIGFuZAp0aGUgdmVyaWZpZWQgcHJlZGljdGlvbiBmaWxlcyDigJQgbm90IGludmVudGVkLgoKUnVuOiAgLnZlbnYvYmluL3BpcCBpbnN0YWxsIC1yIHJlcXVpcmVtZW50cy1kZXYudHh0ICYmIC52ZW52L2Jpbi9weXRlc3QgLXEKIiIiCmltcG9ydCBqb2JsaWIKaW1wb3J0IHB5dGVzdApmcm9tIGZhc3RhcGkudGVzdGNsaWVudCBpbXBvcnQgVGVzdENsaWVudAoKZnJvbSBhcHAubWFpbiBpbXBvcnQgQkFTRV9ESVIsIGFwcApmcm9tIGFwcC5mZWF0dXJlcyBpbXBvcnQgaW5zcF9mZWF0dXJlcwoKY2xpZW50ID0gVGVzdENsaWVudChhcHApCgpTM19DTEFTU0VTID0geyJEVCIsICJEQUUiLCAiVVVFIiwgIkZTTVRSIiwgIk5PSVJSIn0KCklOU1BfUEFZTE9BRCA9IHsKICAgICJmZWF0dXJlcyI6IHsKICAgICAgICAiaW5zcGVjdGlvbl9kYXRlIjogIjIwMjUtMTAtMTUiLAogICAgICAgICJjaXJjbGVfbmFtZSI6ICJDaXJjbGUgSSBCQlNSIiwKICAgICAgICAiZGl2aXNpb24iOiAiQkNERCBJIiwKICAgICAgICAic3ViX2RpdmlzaW9uIjogIkJCU1IiLAogICAgICAgICJzZWN0aW9uIjogIkJCU1IiLAogICAgfQp9CgpTNl9QQVlMT0FEID0gewogICAgImZlYXR1cmVzIjogewogICAgICAgICJzb3VyY2UiOiAiQ2FsbCBDZW50cmUiLAogICAgICAgICJjb21wbGFpbnRfZGF0ZSI6ICIyMDI1LTEwLTE1IiwKICAgICAgICAiY29tcGxhaW50X3RpbWUiOiAiMTA6MzA6MDAiLAogICAgICAgICJjaXJjbGVfbmFtZSI6ICJDaXJjbGUgSSBCQlNSIiwKICAgICAgICAiZGl2aXNpb25fbmFtZSI6ICJCQ0REIEkiLAogICAgICAgICJzdWJfZGl2aXNpb25fbmFtZSI6ICJCQlNSIiwKICAgICAgICAic2VjdGlvbl9uYW1lIjogIkJCU1IiLAogICAgICAgICJzZWdtZW50X3J1cmFsX3VyYmFuIjogIlVSQkFOIiwKICAgICAgICAiY2F0ZWdvcnkiOiAiRE9NX09USCIsCiAgICB9Cn0KCgpkZWYgdGVzdF9oZWFsdGhfYWxsX3RyYWluZWRfbW9kZWxzX3ByZXNlbnQoKToKICAgIHIgPSBjbGllbnQuZ2V0KCIvaGVhbHRoIikKICAgIGFzc2VydCByLnN0YXR1c19jb2RlID09IDIwMAogICAgbW9kZWxzID0gci5qc29uKClbIm1vZGVscyJdCiAgICBmb3Iga2V5IGluICgiczNfaW5zcGVjdGlvbnMiLCAiczNfYW1vdW50IiwgInMzX2ZlZWRlcnMiLAogICAgICAgICAgICAgICAgInM2IiwgInM2X29mZmljZSIsICJzNl9yZXMiLCAiczEiKToKICAgICAgICBhc3NlcnQgbW9kZWxzW2tleV0gaXMgVHJ1ZSwgZiJ7a2V5fSBhcnRpZmFjdCBtaXNzaW5nIgogICAgIyBPZmZpY2UgaXMgc2VydmVkIHZpYSB0aGUgdHlwZS0+b2ZmaWNlIG1hcHBpbmcgYXJ0aWZhY3QsIHNvIHRoZQogICAgIyBvcHRpb25hbCBkaXJlY3Qgb2ZmaWNlIGNsYXNzaWZpZXIgaXMgZXhwZWN0ZWQgdG8gYmUgYWJzZW50LgogICAgYXNzZXJ0IG1vZGVsc1siczZfb2ZmaWNlX2NsZiJdIGlzIEZhbHNlCgoKZGVmIHRlc3RfaW5kZXhfcGFnZV9zZXJ2ZWQoKToKICAgIHIgPSBjbGllbnQuZ2V0KCIvIikKICAgIGFzc2VydCByLnN0YXR1c19jb2RlID09IDIwMAogICAgYXNzZXJ0ICIvcHJlZGljdC9zMy9pbnNwZWN0aW9ucyIgaW4gci50ZXh0CiAgICBhc3NlcnQgIi9wcmVkaWN0L3M2IiBpbiByLnRleHQKICAgIGFzc2VydCAiL3ByZWRpY3QvczEiIGluIHIudGV4dAoKCmRlZiB0ZXN0X3MzX2luc3BlY3Rpb25zX3ByZWRpY3RzX3ZhbGlkX2NsYXNzX2FuZF9hbW91bnQoKToKICAgIHIgPSBjbGllbnQucG9zdCgiL3ByZWRpY3QvczMvaW5zcGVjdGlvbnMiLCBqc29uPUlOU1BfUEFZTE9BRCkKICAgIGFzc2VydCByLnN0YXR1c19jb2RlID09IDIwMAogICAgYm9keSA9IHIuanNvbigpCiAgICBhc3NlcnQgYm9keVsicHJlZF9pcnJlZ3VsYXJpdHkiXSBpbiBTM19DTEFTU0VTCiAgICBhc3NlcnQgYm9keVsicHJlZF9maW5hbF9iaWxsX2Ftb3VudF9pbnIiXSA+PSAwCgoKZGVmIHRlc3RfczNfZmVlZGVyc19tb250aF9tZWFuX3JhdGlvcygpOgogICAgIyBNb250aC1tZWFuIHJ1bGUgcmF0aW9zIHZlcmlmaWVkIGFnYWluc3QgdGhlIHByZWRpY3Rpb24gZmlsZSBpbgogICAgIyBBVURJVC5tZCBGaW5kaW5nIDEyOiBPY3QgMjAyNSAtPiAwLjcwNjc1MTA1LCBBcHIgMjAyNiAtPiAwLjU5NzgxODE0CiAgICAjIG9mIGlucHV0IGVuZXJneS4KICAgIGZvciBtb250aCwgZXhwZWN0ZWQgaW4gKCgiMjAyNS0xMCIsIDcwNjc1MS4wNSksICgiMjAyNi0wNCIsIDU5NzgxOC4xNCkpOgogICAgICAgIHIgPSBjbGllbnQucG9zdCgiL3ByZWRpY3QvczMvZmVlZGVycyIsIGpzb249ewogICAgICAgICAgICAiZmVhdHVyZXMiOiB7Im1vbnRoIjogbW9udGgsICJpbnB1dF9lbmVyZ3lfa3doIjogMV8wMDBfMDAwLAogICAgICAgICAgICAgICAgICAgICAgICAgImZlZWRlcl9uYW1lIjogIlgifX0pCiAgICAgICAgYXNzZXJ0IHIuc3RhdHVzX2NvZGUgPT0gMjAwCiAgICAgICAgYXNzZXJ0IHIuanNvbigpWyJwcmVkX2JpbGxlZF9lbmVyZ3lfa3doIl0gPT0gcHl0ZXN0LmFwcHJveChleHBlY3RlZCwgYWJzPTAuMDEpCgoKZGVmIHRlc3RfczZfcHJlZGljdHNfdHlwZV9vZmZpY2VfYW5kX2hvdXJzKCk6CiAgICByID0gY2xpZW50LnBvc3QoIi9wcmVkaWN0L3M2IiwganNvbj1TNl9QQVlMT0FEKQogICAgYXNzZXJ0IHIuc3RhdHVzX2NvZGUgPT0gMjAwCiAgICBib2R5ID0gci5qc29uKCkKICAgIG1hcHBpbmcgPSBqb2JsaWIubG9hZChCQVNFX0RJUiAvICJTNiIgLyAibW9kZWxzIiAvICJwNl9vZmZpY2VfbWFwcGluZy5wa2wiKVsibWFwcGluZyJdCiAgICBhc3NlcnQgYm9keVsicHJlZF9jb21wbGFpbnRfdHlwZSJdIGluIG1hcHBpbmcKICAgICMgT2ZmaWNlIG11c3QgYmUgZXhhY3RseSB0aGUgZGV0ZXJtaW5pc3RpYyBtYXBwaW5nIG9mIHRoZSBwcmVkaWN0ZWQgdHlwZS4KICAgIGFzc2VydCBib2R5WyJwcmVkX29mZmljZSJdID09IG1hcHBpbmdbYm9keVsicHJlZF9jb21wbGFpbnRfdHlwZSJdXQogICAgYXNzZXJ0IGJvZHlbInByZWRfcmVzb2x1dGlvbl9ob3VycyJdID49IDAKCgpkZWYgdGVzdF9zMV9rbm93bl9tZXRlcl9tYXRjaGVzX3ZlcmlmaWVkX2JhdGNoX3ByZWRpY3Rpb24oKToKICAgICMgVGVzdCByb3cgWFhYMTAwMTU4IC8gMjAyNi0xMC0xMiAyMzo0NSB3YXMgc3BvdC1jaGVja2VkIGluIEFVRElULm1kOgogICAgIyB0aGUgYXBwIHJldHVybmVkIGV4YWN0bHkgdGhlIGJhdGNoIHByZWRpY3Rpb24gZmlsZSdzIHZhbHVlLCAwLjU0NTMuCiAgICByID0gY2xpZW50LnBvc3QoIi9wcmVkaWN0L3MxIiwganNvbj17CiAgICAgICAgImZlYXR1cmVzIjogeyJtZXRlcl9jb2RlIjogIlhYWDEwMDE1OCIsCiAgICAgICAgICAgICAgICAgICAgICJpbnRlcnZhbF9lbmRfdGltZSI6ICIyMDI2LTEwLTEyIDIzOjQ1OjAwIn19KQogICAgYXNzZXJ0IHIuc3RhdHVzX2NvZGUgPT0gMjAwCiAgICBhc3NlcnQgci5qc29uKClbInByZWRfa3doX2ltcG9ydCJdID09IHB5dGVzdC5hcHByb3goMC41NDUzLCBhYnM9MWUtNCkKCgpkZWYgdGVzdF9zMV91bmtub3duX21ldGVyX3VzZXNfZ2xvYmFsX21lZGlhbl9mYWxsYmFjaygpOgogICAgciA9IGNsaWVudC5wb3N0KCIvcHJlZGljdC9zMSIsIGpzb249ewogICAgICAgICJmZWF0dXJlcyI6IHsibWV0ZXJfY29kZSI6ICJVTktOT1dOOTk5IiwKICAgICAgICAgICAgICAgICAgICAgImludGVydmFsX2VuZF90aW1lIjogIjIwMjYtMTAtMTIgMjM6NDU6MDAifX0pCiAgICBhc3NlcnQgci5zdGF0dXNfY29kZSA9PSAyMDAKICAgIGFzc2VydCByLmpzb24oKVsicHJlZF9rd2hfaW1wb3J0Il0gPT0gcHl0ZXN0LmFwcHJveCgwLjYyODIsIGFicz0xZS00KQoKCmRlZiB0ZXN0X2RvbV9pc19yZWFsX2RheV9vZl9tb250aCgpOgogICAgIyBSZWdyZXNzaW9uIHRlc3QgZm9yIEFVRElULm1kIEZpbmRpbmcgNSAoZG9tIHN1YnRyYWN0ZWQgbW9udGhzLXNpbmNlLQogICAgIyBlcG9jaCBmcm9tIGRheXMtc2luY2UtZXBvY2gsIGdpdmluZyBlLmcuIDE5NzA4IGZvciAyMDI1LTEwLTE1KS4KICAgIGFydCA9IGpvYmxpYi5sb2FkKEJBU0VfRElSIC8gIlMzIiAvICJtb2RlbHMiIC8gInAzYV9jbGFzc2lmaWVyLnBrbCIpCiAgICByb3cgPSBpbnNwX2ZlYXR1cmVzKHsiaW5zcGVjdGlvbl9kYXRlIjogIjIwMjUtMTAtMTUifSwgYXJ0WyJlbmNvZGluZ3MiXSlbMF0KICAgICMgRkVBVF9PUkRFUjogY2lyY2xlLCBkaXZpc2lvbiwgc3ViX2RpdmlzaW9uLCBzZWN0aW9uLAogICAgIyAgICAgICAgICAgICBkYXlzX3NpbmNlX3N0YXJ0LCBtb250aCwgeWVhciwgZG9tLCBkb3cKICAgIGFzc2VydCByb3dbNV0gPT0gMTAgICMgbW9udGgKICAgIGFzc2VydCByb3dbN10gPT0gMTUgICMgZG9tCg==
+"""Automated tests for the GridSense-AI Stage 2 prototype app.
+
+These encode the live checks that were previously done by hand (see
+AUDIT.md): a fresh clone must serve every trained model, the P3b
+month-mean rule must reproduce its known ratios, the P1 endpoint must
+reproduce the independently verified batch prediction for a known test
+row, and unknown meters must fall back to the global median instead of
+crashing. Expected values below are taken from the trained artifacts and
+the verified prediction files — not invented.
+
+Run:  .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest -q
+"""
+import joblib
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import BASE_DIR, app
+from app.features import insp_features
+
+client = TestClient(app)
+
+S3_CLASSES = {"DT", "DAE", "UUE", "FSMTR", "NOIRR"}
+
+INSP_PAYLOAD = {
+    "features": {
+        "inspection_date": "2025-10-15",
+        "circle_name": "Circle I BBSR",
+        "division": "BCDD I",
+        "sub_division": "BBSR",
+        "section": "BBSR",
+    }
+}
+
+S6_PAYLOAD = {
+    "features": {
+        "source": "Call Centre",
+        "complaint_date": "2025-10-15",
+        "complaint_time": "10:30:00",
+        "circle_name": "Circle I BBSR",
+        "division_name": "BCDD I",
+        "sub_division_name": "BBSR",
+        "section_name": "BBSR",
+        "segment_rural_urban": "URBAN",
+        "category": "DOM_OTH",
+    }
+}
+
+
+def test_health_all_trained_models_present():
+    r = client.get("/health")
+    assert r.status_code == 200
+    models = r.json()["models"]
+    for key in ("s3_inspections", "s3_amount", "s3_feeders",
+                "s6", "s6_office", "s6_res", "s1"):
+        assert models[key] is True, f"{key} artifact missing"
+    # Office is served via the type->office mapping artifact, so the
+    # optional direct office classifier is expected to be absent.
+    assert models["s6_office_clf"] is False
+
+
+def test_index_page_served():
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "/predict/s3/inspections" in r.text
+    assert "/predict/s6" in r.text
+    assert "/predict/s1" in r.text
+
+
+def test_s3_inspections_predicts_valid_class_and_amount():
+    r = client.post("/predict/s3/inspections", json=INSP_PAYLOAD)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["pred_irregularity"] in S3_CLASSES
+    assert body["pred_final_bill_amount_inr"] >= 0
+
+
+def test_s3_feeders_month_mean_ratios():
+    # Month-mean rule ratios verified against the prediction file in
+    # AUDIT.md Finding 12: Oct 2025 -> 0.70675105, Apr 2026 -> 0.59781814
+    # of input energy.
+    for month, expected in (("2025-10", 706751.05), ("2026-04", 597818.14)):
+        r = client.post("/predict/s3/feeders", json={
+            "features": {"month": month, "input_energy_kwh": 1_000_000,
+                         "feeder_name": "X"}})
+        assert r.status_code == 200
+        assert r.json()["pred_billed_energy_kwh"] == pytest.approx(expected, abs=0.01)
+
+
+def test_s6_predicts_type_office_and_hours():
+    r = client.post("/predict/s6", json=S6_PAYLOAD)
+    assert r.status_code == 200
+    body = r.json()
+    mapping = joblib.load(BASE_DIR / "S6" / "models" / "p6_office_mapping.pkl")["mapping"]
+    assert body["pred_complaint_type"] in mapping
+    # Office must be exactly the deterministic mapping of the predicted type.
+    assert body["pred_office"] == mapping[body["pred_complaint_type"]]
+    assert body["pred_resolution_hours"] >= 0
+
+
+def test_s1_known_meter_matches_verified_batch_prediction():
+    # Test row XXX100158 / 2026-10-12 23:45 was spot-checked in AUDIT.md:
+    # the app returned exactly the batch prediction file's value, 0.5453.
+    r = client.post("/predict/s1", json={
+        "features": {"meter_code": "XXX100158",
+                     "interval_end_time": "2026-10-12 23:45:00"}})
+    assert r.status_code == 200
+    assert r.json()["pred_kwh_import"] == pytest.approx(0.5453, abs=1e-4)
+
+
+def test_s1_unknown_meter_uses_global_median_fallback():
+    r = client.post("/predict/s1", json={
+        "features": {"meter_code": "UNKNOWN999",
+                     "interval_end_time": "2026-10-12 23:45:00"}})
+    assert r.status_code == 200
+    assert r.json()["pred_kwh_import"] == pytest.approx(0.6282, abs=1e-4)
+
+
+def test_dom_is_real_day_of_month():
+    # Regression test for AUDIT.md Finding 5 (dom subtracted months-since-
+    # epoch from days-since-epoch, giving e.g. 19708 for 2025-10-15).
+    art = joblib.load(BASE_DIR / "S3" / "models" / "p3a_classifier.pkl")
+    row = insp_features({"inspection_date": "2025-10-15"}, art["encodings"])[0]
+    # FEAT_ORDER: circle, division, sub_division, section,
+    #             days_since_start, month, year, dom, dow
+    assert row[5] == 10  # month
+    assert row[7] == 15  # dom
