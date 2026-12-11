@@ -284,8 +284,11 @@
   function buildPdf(state) {
     var lines = [];
     reportLines(state).forEach(function (line) {
-      if (line.text) lines = lines.concat(wrapLine(line, 85));
-      else lines.push(line);
+      if (line.text) {
+        var safe = {text: pdfText(line.text), size: line.size,
+                    bold: line.bold};
+        lines = lines.concat(wrapLine(safe, 85));
+      } else lines.push(line);
     });
     var perPage = 44;
     var pages = [];
@@ -304,7 +307,7 @@
       pageLines.forEach(function (line) {
         if (line.text) {
           stream += "BT /" + (line.bold ? "F2" : "F1") + " " + line.size +
-            " Tf 48 " + y + " Td (" + pdfText(line.text) + ") Tj ET\n";
+            " Tf 48 " + y + " Td (" + line.text + ") Tj ET\n";
         }
         y -= line.size + 7;
       });
