@@ -10,6 +10,7 @@
 <script src="/static/react-dom.production.min.js"></script>
 <script src="/static/htm.umd.js"></script>
 <script src="/static/chart.umd.min.js"></script>
+<script src="/static/report.js"></script>
 <style>
   :root{
     --bg:#070d1a; --bg2:#0b1526; --card:rgba(255,255,255,.045);
@@ -110,8 +111,13 @@
   footer a:hover{text-decoration:underline}
   .err{color:var(--red)}
   .reason{color:var(--amber);font-size:.88rem;margin-left:12px}
+  .action-line{margin-top:16px;padding:13px 16px;border-left:3px solid var(--amber);
+    background:rgba(255,176,32,.07);border-radius:0 12px 12px 0;
+    font-size:.98rem;line-height:1.55}
+  .action-line b{color:var(--amber);font-weight:700}
+  .result-card .a{color:var(--text);font-size:.86rem;margin-top:9px;line-height:1.5;
+    border-top:1px solid var(--border);padding-top:9px}
   .actions .reason{margin-left:0;align-self:center}
-  .print-only{display:none}
 
   /* ---------- mobile ---------- */
   @media (max-width:680px){
@@ -132,19 +138,6 @@
     .health .chip{font-size:.76rem;padding:5px 10px}
   }
 
-  /* ---------- print / PDF export ---------- */
-  @media print{
-    body{background:#fff;color:#111}
-    .wrap{max-width:none;padding:0}
-    header .health,.actions,.tabs,.panel,footer{display:none !important}
-    h1{color:#111}.tagline{color:#444}.tagline b{color:#111}
-    .print-only{display:block;margin-top:18px}
-    .print-only h2{font-size:1.15rem;margin:20px 0 8px;color:#111}
-    .print-only table{width:100%;border-collapse:collapse;font-size:.92rem}
-    .print-only th,.print-only td{border:1px solid #bbb;padding:7px 10px;text-align:left}
-    .print-only th{background:#0b1526;color:#fff}
-    .print-only p{color:#333;line-height:1.55;font-size:.92rem}
-  }
 </style>
 </head>
 <body>
@@ -222,7 +215,7 @@ function RawJson({data}) {
    carries no coordinates, so no geographic positions are claimed. */
 function GridSchematic() {
   return html`<div class="chart-box">
-    <h3>Where the theft signal lives — DAE share by circle (schematic)</h3>
+    <h3>Where the theft signal lives — training fact, not this prediction</h3>
     <svg viewBox="0 0 640 250" width="100%" role="img"
          aria-label="Schematic: Circle I BBSR 6.7 percent DAE, Circle II BBSR 34.8 percent DAE">
       <defs>
@@ -334,30 +327,34 @@ function App() {
   const set = (setter, key) => v => setter(f => ({...f, [key]: v}));
 
   async function runP3a() {
-    const d = await api("/predict/s3/inspections", {
-      consumer_id: p3aForm.consumer, inspection_date: p3aForm.date,
-      circle_name: p3aForm.circle, division: p3aForm.division,
-      sub_division: p3aForm.subdiv, section: p3aForm.section});
-    setR3a(d); return d;
+    const inputs = {consumer_id: p3aForm.consumer,
+      inspection_date: p3aForm.date, circle_name: p3aForm.circle,
+      division: p3aForm.division, sub_division: p3aForm.subdiv,
+      section: p3aForm.section};
+    const d = await api("/predict/s3/inspections", inputs);
+    const result = {...d, inputs};
+    setR3a(result); return result;
   }
   async function runP3b() {
     const input = Number(p3bForm.input);
-    const d = await api("/predict/s3/feeders", {
-      feeder_name: p3bForm.feeder, month: p3bForm.month, input_energy_kwh: input});
-    setR3b({...d, input});
+    const inputs = {feeder_name: p3bForm.feeder, month: p3bForm.month,
+                    input_energy_kwh: input};
+    const d = await api("/predict/s3/feeders", inputs);
+    setR3b({...d, input, inputs});
     const y = await api("/predict/s3/feeders/year", {
       start_month: p3bForm.month, input_energy_kwh: input,
       feeder_name: p3bForm.feeder});
     setRYear(y); return {d, y, input};
   }
   async function runP6() {
-    const d = await api("/predict/s6", {
-      source: p6Form.source, complaint_date: p6Form.date,
+    const inputs = {source: p6Form.source, complaint_date: p6Form.date,
       complaint_time: p6Form.time, circle_name: p6Form.circle,
       division_name: p6Form.division, sub_division_name: p6Form.subdiv,
       section_name: p6Form.section, segment_rural_urban: p6Form.segment,
-      category: p6Form.category});
-    setR6(d); return d;
+      category: p6Form.category};
+    const d = await api("/predict/s6", inputs);
+    const result = {...d, inputs};
+    setR6(result); return result;
   }
   async function runP1() {
     const features = {meter_code: p1Form.meter,
@@ -365,7 +362,9 @@ function App() {
     for (const key of ["lag28", "lag7", "lag1"])
       if (!blank(p1Form[key])) features[key + "_kwh"] = Number(p1Form[key]);
     const d = await api("/predict/s1", features);
-    setR1(d);
+    setR1({...d, inputs: {meter_code: p1Form.meter,
+      interval_end_time: p1Form.when, lag28_kwh: p1Form.lag28,
+      lag7_kwh: p1Form.lag7, lag1_kwh: p1Form.lag1}});
     const day = await api("/predict/s1/day", {
       meter_code: p1Form.meter, date: p1Form.when.slice(0, 10)});
     setRDay(day); return {d, day};
@@ -382,56 +381,15 @@ function App() {
   async function runAll() {
     setBusy("all"); setErrors({});
     try {
-      const a = await runP3a();
-      const b = await runP3b();
-      const c = await runP6();
-      const e = await runP1();
-      setSummary([
-        ["P3 · Theft", a.pred_irregularity + " · ₹" + fmt(a.pred_final_bill_amount_inr),
-         "inspection outcome + assessed amount"],
-        ["P3 · Billed energy", fmt(b.d.pred_billed_energy_kwh, 2) + " kWh",
-         (b.d.pred_billed_energy_kwh / b.input * 100).toFixed(1) + "% of input billed"],
-        ["P6 · Grievance", c.pred_office + " · " + fmt(c.pred_resolution_hours, 2) + " h",
-         c.pred_complaint_type],
-        ["P1 · Demand", fmt(e.d.pred_kwh_import, 4) + " kWh",
-         "peak " + e.day.peak.time + " · day total " + fmt(e.day.total_kwh, 2) + " kWh"],
-      ]);
+      await runP3a();
+      await runP3b();
+      await runP6();
+      await runP1();
+      setSummary(true);
     } catch (err) {
       setErrors({all: err.message});
     }
     setBusy("");
-  }
-
-  function exportCsv() {
-    const rows = [["section", "item", "value"]];
-    if (r3a) {
-      rows.push(["P3a inspection", "irregularity_type", r3a.pred_irregularity]);
-      rows.push(["P3a inspection", "assessed_amount_inr", r3a.pred_final_bill_amount_inr]);
-    }
-    if (r3b) {
-      rows.push(["P3b feeder", "input_energy_kwh", r3b.input]);
-      rows.push(["P3b feeder", "pred_billed_energy_kwh", r3b.pred_billed_energy_kwh]);
-    }
-    if (rYear) rYear.months.forEach(m =>
-      rows.push(["P3b seasonal", m.month, m.pred_billed_energy_kwh]));
-    if (r6) {
-      rows.push(["P6 grievance", "complaint_type", r6.pred_complaint_type]);
-      rows.push(["P6 grievance", "office", r6.pred_office]);
-      rows.push(["P6 grievance", "resolution_hours", r6.pred_resolution_hours]);
-    }
-    if (r1) rows.push(["P1 demand", "pred_kwh_import", r1.pred_kwh_import]);
-    if (rDay) {
-      rows.push(["P1 day", "total_kwh", rDay.total_kwh]);
-      rows.push(["P1 day", "peak_time", rDay.peak.time]);
-      rDay.slots.forEach(s => rows.push(["P1 day curve", s.time, s.pred_kwh_import]));
-    }
-    const csv = rows.map(r => r.map(x =>
-      '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
-    a.download = "gridsense-predictions.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
   }
 
   const hasResults = r3a || r3b || r6 || r1;
@@ -476,6 +434,42 @@ function App() {
                    title: {display: true, text: "kWh per 15 min", color: TICK}}}}
   };
 
+  const exportState = {
+    p3a: r3a,
+    p3b: r3b ? {...r3b, months: rYear ? rYear.months : null} : null,
+    p6: r6,
+    p1: r1 ? {...r1, day: rDay} : null,
+  };
+  const actions = GridSenseReport.actionLines(exportState);
+  const summaryCards = summary && r3a && r3b && r6 && r1 && rDay ? [
+    ["P3 · Theft", r3a.pred_irregularity + " · ₹" + fmt(r3a.pred_final_bill_amount_inr),
+     "inspection outcome + assessed amount", actions.p3a],
+    ["P3 · Billed energy", fmt(r3b.pred_billed_energy_kwh, 2) + " kWh",
+     (r3b.pred_billed_energy_kwh / r3b.input * 100).toFixed(1) + "% of input billed",
+     actions.p3b],
+    ["P6 · Grievance", r6.pred_office + " · " + fmt(r6.pred_resolution_hours, 2) + " h",
+     r6.pred_complaint_type, actions.p6],
+    ["P1 · Demand", fmt(r1.pred_kwh_import, 4) + " kWh",
+     "peak " + rDay.peak.time + " · day total " + fmt(rDay.total_kwh, 2) + " kWh",
+     actions.p1],
+  ] : null;
+
+  function download(filename, content, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], {type}));
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  function exportCsv() {
+    download("gridsense-predictions.csv",
+             GridSenseReport.buildCsv(exportState), "text/csv");
+  }
+  function exportPdf() {
+    download("gridsense-report.pdf",
+             GridSenseReport.buildPdf(exportState), "application/pdf");
+  }
+
   const errCard = name => errors[name]
     ? [["Error", errors[name], "", true]] : null;
 
@@ -502,16 +496,17 @@ function App() {
       <button class="action" disabled=${!hasResults} onClick=${exportCsv}>
         Export CSV</button>
       <button class="action" disabled=${!hasResults}
-        onClick=${() => window.print()}>Export PDF</button>
+        onClick=${exportPdf}>Export PDF</button>
     </div>
     ${errors.all ? html`<div class="cards">${html`
       <div class="result-card"><div class="k">Error</div>
       <div class="v err" style=${{fontSize: "1.05rem"}}>${errors.all}</div></div>`}</div>` : null}
     <div class="summary" id="summary">
-      ${summary && summary.map((c, i) => html`
+      ${summaryCards && summaryCards.map((c, i) => html`
         <div class="result-card" key=${i}>
           <div class="k">${c[0]}</div><div class="v">${c[1]}</div>
           <div class="s">${c[2]}</div>
+          <div class="a">${c[3]}</div>
         </div>`)}
     </div>
 
@@ -552,6 +547,7 @@ function App() {
         ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
         ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
          "chained amount model on the predicted class"]])} />
+      ${actions.p3a ? html`<div class="action-line" id="action-p3a"><b>Action:</b> ${actions.p3a}</div>` : null}
       <${GridSchematic} />
       <${RawJson} data=${r3a} />
 
@@ -572,6 +568,9 @@ function App() {
             onChange=${e => setP3bForm(f => ({...f, input: e.target.value}))} />
         </label>
       </div>
+      <p class="hint" style=${{marginTop: "12px"}}>Recorded for the export.
+      This model predicts from month and input energy only, which is why a
+      different feeder name gives the same number.</p>
       <button class="submit" id="btn-p3b"
         disabled=${busy !== "" || !!reasons.p3b}
         onClick=${() => guarded("p3b", runP3b)}>Predict billed energy</button>
@@ -581,13 +580,14 @@ function App() {
          "of " + fmt(r3b.input) + " kWh input"],
         ["Billed / input ratio",
          (r3b.pred_billed_energy_kwh / r3b.input * 100).toFixed(1) + "%",
-         "the rest is AT&C loss to hunt down"]])} />
+         "unbilled share of the energy that entered this feeder"]])} />
       <${ChartBox} id="p3b"
         title="Seasonal billed/input ratio — 12 months at this input energy"
         caption="Input held constant so the learned seasonal pattern shows: the billed
           share peaks in late autumn and dips in April. That swing is the AT&C
           loss signal a DISCOM can plan inspections around."
         config=${yearConfig} />
+      ${actions.p3b ? html`<div class="action-line" id="action-p3b"><b>Action:</b> ${actions.p3b}</div>` : null}
       <${RawJson} data=${rYear || r3b} />
     </div>
 
@@ -628,6 +628,7 @@ function App() {
           ? [["Expected resolution", fmt(r6.pred_resolution_hours, 2) + " hours",
               "≈ " + (r6.pred_resolution_hours / 24).toFixed(1) + " days"]]
           : [])])} />
+      ${actions.p6 ? html`<div class="action-line" id="action-p6"><b>Action:</b> ${actions.p6}</div>` : null}
       <${RawJson} data=${r6} />
     </div>
 
@@ -672,21 +673,8 @@ function App() {
           The highlighted interval matches the single prediction above — and the
           independently verified batch prediction file."
         config=${dayConfig} />
+      ${actions.p1 ? html`<div class="action-line" id="action-p1"><b>Action:</b> ${actions.p1}</div>` : null}
       <${RawJson} data=${rDay || r1} />
-    </div>
-
-    <!-- print / PDF export view -->
-    <div class="print-only">
-      <h2>Prediction summary</h2>
-      <table>
-        <tr><th>Problem</th><th>Prediction</th><th>Detail</th></tr>
-        ${summary && summary.map((c, i) => html`
-          <tr key=${i}><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)}
-      </table>
-      <p>Generated by GridSense-AI (Team One Spirit) from the live models.
-      Validation: P1 WAPE 0.2480 vs 0.2743 baseline · P3 macro-F1 0.415 vs
-      0.239 · P6 macro-F1 0.409 vs 0.297, office mapping 0.735. Every
-      figure is measured on the validation split — nothing is made up.</p>
     </div>
 
     <footer>
