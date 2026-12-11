@@ -153,14 +153,28 @@ def test_csv_action_rows(csv_rows):
     assert "Watch the 22:45 slot" in value_of(csv_rows, "P1 action", "action")
 
 
+def pdf_drawn_lines(pdf):
+    """Text strings drawn with Tj operators, in order."""
+    import re
+    lines = []
+    for match in re.finditer(r"\((?:\\.|[^()\\])*\) Tj", pdf):
+        text = match.group(0)[1:-4]
+        lines.append(text.replace("\\(", "(").replace("\\)", ")")
+                     .replace("\\\\", "\\"))
+    return lines
+
+
+
 def test_pdf_from_single_prediction_contains_only_that_problem():
     pdf = run_report_js("report.buildPdf(state)", {"p3a": FIXTURE["p3a"]})
     assert pdf.startswith("%PDF-")
-    assert "Team One Spirit" in pdf
-    assert "DT" in pdf
-    assert "Problem 6" not in pdf
-    assert "validation split" in pdf
-    assert "no invented coordinates" in pdf
+    text = " ".join(" ".join(pdf_drawn_lines(pdf)).split())
+    assert "Team One Spirit" in text
+    assert "DT" in text
+    assert "Problem 6" not in text
+    assert "validation split" in text
+    assert "no invented coordinates" in text
+    assert "Say this" not in text
 
 
 def test_dashboard_captions_do_not_overclaim():
@@ -171,3 +185,37 @@ def test_dashboard_captions_do_not_overclaim():
     assert "Recorded for the export" in html
     assert "month and input energy only" in html
     assert "window.print" not in html
+
+
+def test_default_pdf_text_is_complete_and_not_clipped():
+    pdf = run_report_js("report.buildPdf(state)", FIXTURE)
+    lines = pdf_drawn_lines(pdf)
+    assert lines, "no drawn text found in PDF"
+    assert all(len(line) <= 90 for line in lines), \
+        [line for line in lines if len(line) > 90]
+    text = " ".join(" ".join(lines).split())
+    for needle in ["feeder checks", "office mapping 0.735", "0.5453",
+                   "Section Office", "46.25", "70.7%", "2026-04",
+                   "59.8%", "Rs 18,078", "Say this",
+                   "queue target, not a bill to serve",
+                   "FSMTR and NOIRR"]:
+        assert needle in text, needle
+    assert "706751.05" in text or "7,06,751.05" in text
+
+
+def test_say_this_joins_action_lines_in_order():
+    pdf = run_report_js("report.buildPdf(state)", FIXTURE)
+    text = " ".join(" ".join(pdf_drawn_lines(pdf)).split())
+    say = text.index("Say this")
+    order = [text.index("Queue this inspection", say),
+             text.index("Unbilled share", say),
+             text.index("Route to Section Office", say),
+             text.index("Watch the 22:45 slot", say)]
+    assert order == sorted(order)
+
+
+def test_dashboard_has_caveat_and_say_this():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert "queue target" in html
+    assert "FSMTR and NOIRR predictions are set to" in html
+    assert 'id="say-this"' in html
