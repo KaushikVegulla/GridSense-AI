@@ -229,7 +229,7 @@ function RawJson({data}) {
    carries no coordinates, so no geographic positions are claimed. */
 function GridSchematic() {
   return html`<div class="chart-box">
-    <h3>Where the theft signal lives — DAE share by circle (schematic)</h3>
+    <h3>Where the theft signal lives — training fact, not this prediction</h3>
     <svg viewBox="0 0 640 250" width="100%" role="img"
          aria-label="Schematic: Circle I BBSR 6.7 percent DAE, Circle II BBSR 34.8 percent DAE">
       <defs>
@@ -598,6 +598,9 @@ function App() {
             onChange=${e => setP3bForm(f => ({...f, input: e.target.value}))} />
         </label>
       </div>
+      <p class="hint" style=${{marginTop: "12px"}}>Recorded for the export.
+      This model predicts from month and input energy only, which is why a
+      different feeder name gives the same number.</p>
       <button class="submit" id="btn-p3b"
         disabled=${busy !== "" || !!reasons.p3b}
         onClick=${() => guarded("p3b", runP3b)}>Predict billed energy</button>
@@ -607,7 +610,7 @@ function App() {
          "of " + fmt(r3b.input) + " kWh input"],
         ["Billed / input ratio",
          (r3b.pred_billed_energy_kwh / r3b.input * 100).toFixed(1) + "%",
-         "the rest is AT&C loss to hunt down"]])} />
+         "unbilled share of the energy that entered this feeder"]])} />
       <${ChartBox} id="p3b"
         title="Seasonal billed/input ratio — 12 months at this input energy"
         caption="Input held constant so the learned seasonal pattern shows: the billed
