@@ -250,6 +250,12 @@
       act(actions.p1);
     }
 
+    if (state.p3a && state.p3b && state.p6 && state.p1) {
+      head("Say this");
+      [actions.p3a, actions.p3b, actions.p6, actions.p1].forEach(
+        function (t) { lines.push({text: t, size: 11}); });
+      lines.push({text: "", size: 11});
+    }
     lines.push({text: "Source: measured on the validation split, masked " +
       "TPCODL data, no invented coordinates. Validation: P1 WAPE 0.2480 " +
       "vs 0.2743 baseline; P3 macro-F1 0.415 vs 0.239; P6 macro-F1 " +
