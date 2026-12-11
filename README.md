@@ -8,7 +8,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-13%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-14%20passing-success?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 **Team One Spirit's entry for the Odisha Energy Innovation Hackathon 2027** —
@@ -31,10 +31,13 @@ and consumer grievance intelligence.
 
 **[gridsense-ai-gnme.onrender.com](https://gridsense-ai-gnme.onrender.com)** — the working
 prototype, deployed from this repo (`main`). All three models are live
-behind a dark energy dashboard — result cards, a 96-slot day-curve chart
-for P1, and a 12-month seasonal chart for P3b. The verified sample values
-are pre-filled in every form: press Predict and you get exactly the
-numbers shown under [Screenshots](#-screenshots).
+behind a dark energy dashboard (React, vendored locally — no CDN, so the
+demo never depends on venue Wi-Fi): result cards, a 96-slot day-curve
+chart for P1, a 12-month seasonal chart for P3b, and a schematic of the
+theft signal by circle. The verified sample values are pre-filled in
+every form — or press **Run Full Prediction** to run all three problems
+at once and export the results as CSV or PDF. Fully responsive: the same
+page works on phone and desktop.
 *(Free-tier hosting: the first load after idle can take ~50 seconds.)*
 
 Health check: [`/health`](https://gridsense-ai-gnme.onrender.com/health)
@@ -221,7 +224,7 @@ Three design decisions worth knowing:
 ├── app/                 — the prototype web app
 │   ├── main.py          — one endpoint per problem; honest 503 if untrained
 │   ├── features.py      — feature builders mirroring the training scripts
-│   └── static/           — dashboard (index.html + vendored Chart.js)
+│   └── static/           — React dashboard (index.html + vendored React/Chart.js)
 ├── S1/                  — Problem 1: training scripts, model, metrics, report
 ├── S3/                  — Problem 3: training script, models, predictions, report
 ├── S6/                  — Problem 6: training script, models, predictions, report
@@ -267,7 +270,7 @@ never a made-up prediction.
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest -q     # 13 passed
+.venv/bin/pytest -q     # 14 passed
 ```
 
 The endpoint tests encode the verified live values as regression
