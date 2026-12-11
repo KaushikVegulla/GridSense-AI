@@ -190,6 +190,10 @@
                        ai.section].join(" / "));
       row("Predicted irregularity type", a.pred_irregularity);
       row("Assessed amount", "Rs " + fmt(a.pred_final_bill_amount_inr));
+      lines.push({text: "Amount model WAPE is about 0.66, so the rupees " +
+        "are a queue target, not a bill to serve. FSMTR and NOIRR " +
+        "predictions are set to Rs 0 because those classes are Rs 0 " +
+        "in training.", size: 11});
       act(actions.p3a);
     }
     if (state.p3b) {
@@ -246,6 +250,12 @@
       act(actions.p1);
     }
 
+    if (state.p3a && state.p3b && state.p6 && state.p1) {
+      head("Say this");
+      [actions.p3a, actions.p3b, actions.p6, actions.p1].forEach(
+        function (t) { lines.push({text: t, size: 11}); });
+      lines.push({text: "", size: 11});
+    }
     lines.push({text: "Source: measured on the validation split, masked " +
       "TPCODL data, no invented coordinates. Validation: P1 WAPE 0.2480 " +
       "vs 0.2743 baseline; P3 macro-F1 0.415 vs 0.239; P6 macro-F1 " +
@@ -253,8 +263,33 @@
     return lines;
   }
 
+  function wrapLine(line, maxChars) {
+    var words = line.text.split(" ");
+    var wrapped = [];
+    var current = "";
+    words.forEach(function (word) {
+      if (current && (current + " " + word).length > maxChars) {
+        wrapped.push(current);
+        current = word;
+      } else {
+        current = current ? current + " " + word : word;
+      }
+    });
+    if (current) wrapped.push(current);
+    return wrapped.map(function (text) {
+      return {text: text, size: line.size, bold: line.bold};
+    });
+  }
+
   function buildPdf(state) {
-    var lines = reportLines(state);
+    var lines = [];
+    reportLines(state).forEach(function (line) {
+      if (line.text) {
+        var safe = {text: pdfText(line.text), size: line.size,
+                    bold: line.bold};
+        lines = lines.concat(wrapLine(safe, 85));
+      } else lines.push(line);
+    });
     var perPage = 44;
     var pages = [];
     for (var i = 0; i < lines.length; i += perPage)
@@ -272,7 +307,7 @@
       pageLines.forEach(function (line) {
         if (line.text) {
           stream += "BT /" + (line.bold ? "F2" : "F1") + " " + line.size +
-            " Tf 48 " + y + " Td (" + pdfText(line.text) + ") Tj ET\n";
+            " Tf 48 " + y + " Td (" + line.text + ") Tj ET\n";
         }
         y -= line.size + 7;
       });

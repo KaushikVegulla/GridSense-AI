@@ -117,6 +117,12 @@
   .action-line b{color:var(--amber);font-weight:700}
   .result-card .a{color:var(--text);font-size:.86rem;margin-top:9px;line-height:1.5;
     border-top:1px solid var(--border);padding-top:9px}
+  .say-this{margin:22px 0 4px;padding:16px 18px;border:1px solid var(--border);
+    border-left:3px solid var(--cyan);border-radius:0 14px 14px 0;
+    background:rgba(56,214,245,.05)}
+  .say-this .k{color:var(--cyan);font-size:.8rem;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+  .say-this p{margin:0;font-size:1.02rem;line-height:1.65}
   .actions .reason{margin-left:0;align-self:center}
 
   /* ---------- mobile ---------- */
@@ -501,6 +507,11 @@ function App() {
     ${errors.all ? html`<div class="cards">${html`
       <div class="result-card"><div class="k">Error</div>
       <div class="v err" style=${{fontSize: "1.05rem"}}>${errors.all}</div></div>`}</div>` : null}
+    ${summaryCards ? html`
+    <div class="say-this" id="say-this">
+      <div class="k">Say this</div>
+      <p>${actions.p3a} ${actions.p3b} ${actions.p6} ${actions.p1}</p>
+    </div>` : null}
     <div class="summary" id="summary">
       ${summaryCards && summaryCards.map((c, i) => html`
         <div class="result-card" key=${i}>
@@ -547,6 +558,10 @@ function App() {
         ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
         ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
          "chained amount model on the predicted class"]])} />
+      ${r3a ? html`<p class="hint" id="caveat-p3a" style=${{marginTop: "14px"}}>
+        Amount model WAPE is about 0.66, so the rupees are a queue target,
+        not a bill to serve. FSMTR and NOIRR predictions are set to ₹0
+        because those classes are ₹0 in training.</p>` : null}
       ${actions.p3a ? html`<div class="action-line" id="action-p3a"><b>Action:</b> ${actions.p3a}</div>` : null}
       <${GridSchematic} />
       <${RawJson} data=${r3a} />
