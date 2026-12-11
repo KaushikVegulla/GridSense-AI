@@ -8,7 +8,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-85%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-86%20passing-success?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 **Team One Spirit's entry for the Odisha Energy Innovation Hackathon 2027** —
