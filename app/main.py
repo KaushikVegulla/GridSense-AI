@@ -32,12 +32,17 @@ Trained artifacts and their formats (see S3/train_s3.py):
       S1/train_s1.py). Lags come from the request when provided, else the
       meter's slot-profile median is used.
 """
+import math
+import re
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -87,7 +92,159 @@ def _not_trained(problem):
 class PredictRequest(BaseModel):
     # Plain feature values as the frontend sends them (dates, names, kWh).
     # app/features.py turns them into the model's numeric feature row.
-    features: dict = {}
+    # Typed as Any so malformed bodies reach our validators and get a
+    # short HTTP 400 instead of a framework 422 or a downstream 500.
+    features: Any = None
+
+
+@app.exception_handler(RequestValidationError)
+async def _request_validation_error(request: Request,
+                                    exc: RequestValidationError):
+    """Missing/malformed JSON body -> short 400, never 422/500."""
+    return JSONResponse(
+        status_code=400,
+        content={"detail": {"status": "error",
+                            "message": "request body must be JSON with a "
+                                       "features object"}})
+
+
+# ---------------------------------------------------------------- validation
+# Every predict endpoint validates BEFORE float()/datetime parsing or any
+# model call. Missing or invalid required fields are HTTP 400 with a short
+# JSON error. Unknown categories are allowed through (the encodings have
+# an unknown bucket); missing required fields are not.
+
+def _bad(message):
+    return HTTPException(status_code=400,
+                         detail={"status": "error", "message": message})
+
+
+def _features(req):
+    if not isinstance(req.features, dict):
+        raise _bad("features object is required")
+    return req.features
+
+
+def _text(features, field):
+    value = features.get(field)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise _bad(f"{field} is required")
+    return str(value).strip()
+
+
+def _date(features, field):
+    value = _text(features, field)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise _bad(f"{field} must be a date (YYYY-MM-DD)")
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise _bad(f"{field} must be a valid date (YYYY-MM-DD)")
+    return value
+
+
+def _time(features, field):
+    value = _text(features, field)
+    if not re.fullmatch(r"\d{2}:\d{2}(:\d{2})?", value):
+        raise _bad(f"{field} must be a time (HH:MM)")
+    parts = [int(p) for p in value.split(":")]
+    if parts[0] > 23 or parts[1] > 59 or (len(parts) > 2 and parts[2] > 59):
+        raise _bad(f"{field} must be a valid time (HH:MM)")
+    return value
+
+
+def _month(features, field):
+    value = _text(features, field)
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", value):
+        raise _bad(f"{field} must be a month (YYYY-MM)")
+    return value
+
+
+def _positive_number(features, field):
+    value = features.get(field)
+    if isinstance(value, bool) or value is None or \
+            (isinstance(value, str) and not value.strip()):
+        raise _bad(f"{field} is required")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise _bad(f"{field} must be a number")
+    if not math.isfinite(number):
+        raise _bad(f"{field} must be a finite number")
+    if number <= 0:
+        raise _bad(f"{field} must be greater than zero")
+    return number
+
+
+def _optional_lag(features, field):
+    """Blank lags are valid (slot-profile fallback); present lags must be
+    finite numbers >= 0."""
+    value = features.get(field)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        raise _bad(f"{field} must be a number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise _bad(f"{field} must be a number")
+    if not math.isfinite(number) or number < 0:
+        raise _bad(f"{field} must be zero or more")
+    return number
+
+
+def _datetime(features, field):
+    value = _text(features, field)
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
+                "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
+        try:
+            datetime.strptime(value, fmt)
+            return value
+        except ValueError:
+            continue
+    raise _bad(f"{field} must be a valid datetime")
+
+
+def _validate_inspections(req):
+    features = _features(req)
+    _date(features, "inspection_date")
+    for field in ("circle_name", "division", "sub_division", "section"):
+        _text(features, field)
+    return features
+
+
+def _validate_feeders(req, month_field="month"):
+    features = _features(req)
+    _month(features, month_field)
+    _positive_number(features, "input_energy_kwh")
+    return features
+
+
+def _validate_s6(req):
+    features = _features(req)
+    _date(features, "complaint_date")
+    _time(features, "complaint_time")
+    for field in ("source", "circle_name", "division_name",
+                  "sub_division_name", "section_name",
+                  "segment_rural_urban", "category"):
+        _text(features, field)
+    return features
+
+
+def _validate_s1(req):
+    features = _features(req)
+    _text(features, "meter_code")
+    _datetime(features, "interval_end_time")
+    for field in ("lag28_kwh", "lag7_kwh", "lag1_kwh"):
+        _optional_lag(features, field)
+    return features
+
+
+def _validate_s1_day(req):
+    features = _features(req)
+    _text(features, "meter_code")
+    _date(features, "date")
+    return features
 
 
 @app.get("/health")
@@ -103,11 +260,12 @@ def health():
 def predict_s3_inspections(req: PredictRequest):
     """P3a: predict irregularity type (DT/DAE/UUE/FSMTR/NOIRR) and,
     when the amount model exists, the final assessed bill amount (INR)."""
+    features = _validate_inspections(req)
     art = _load_artifact("s3_inspections")
     if art is None:
         raise _not_trained("s3_inspections")
     try:
-        X = insp_features(req.features, art["encodings"])
+        X = insp_features(features, art["encodings"])
         pred_idx = int(art["model"].predict(X)[0])
         result = {
             "status": "ok",
@@ -162,11 +320,12 @@ def _feeder_billed(art, features):
 @app.post("/predict/s3/feeders")
 def predict_s3_feeders(req: PredictRequest):
     """P3b: predict billed energy (kWh) for a feeder-month."""
+    features = _validate_feeders(req)
     art = _load_artifact("s3_feeders")
     if art is None:
         raise _not_trained("s3_feeders")
     try:
-        billed, _ = _feeder_billed(art, req.features)
+        billed, _ = _feeder_billed(art, features)
         return {"status": "ok", "problem": "s3_feeders", "pred_billed_energy_kwh": round(billed, 2)}
     except HTTPException:
         raise
@@ -183,19 +342,20 @@ def predict_s3_feeders_year(req: PredictRequest):
     the billed/input ratio the model applies to each calendar month.
     Features: start_month ('YYYY-MM'), input_energy_kwh, feeder_name.
     """
+    features = _validate_feeders(req, month_field="start_month")
     art = _load_artifact("s3_feeders")
     if art is None:
         raise _not_trained("s3_feeders")
     try:
-        inp = float(req.features["input_energy_kwh"])
-        start = np.datetime64(str(req.features.get("start_month"))[:7], "M")
+        inp = float(features["input_energy_kwh"])
+        start = np.datetime64(str(features.get("start_month"))[:7], "M")
         months = []
         for k in range(12):
             month_raw = str(start + np.timedelta64(k, "M"))
             billed, ratio = _feeder_billed(art, {
                 "month": month_raw,
                 "input_energy_kwh": inp,
-                "feeder_name": req.features.get("feeder_name"),
+                "feeder_name": features.get("feeder_name"),
             })
             months.append({
                 "month": month_raw,
@@ -237,11 +397,12 @@ def predict_s6(req: PredictRequest):
     artifact exists (it is saved only if it beat the per-type-median
     baseline on validation).
     """
+    features = _validate_s6(req)
     art = _load_artifact("s6")
     if art is None:
         raise _not_trained("s6")
     try:
-        X_base, X = s6_features(req.features, art)
+        X_base, X = s6_features(features, art)
         pred_idx = int(art["model"].predict(X)[0])
         type_name = art["classes"][pred_idx]
         result = {"status": "ok", "problem": "s6", "pred_complaint_type": type_name}
@@ -274,11 +435,12 @@ def predict_s1(req: PredictRequest):
     when absent they fall back to the meter's slot-profile median, exactly as
     in training.
     """
+    features = _validate_s1(req)
     art = _load_artifact("s1")
     if art is None:
         raise _not_trained("s1")
     try:
-        X = s1_features(req.features, art)
+        X = s1_features(features, art)
         pred = float(art["model"].predict(X)[0])
         if art.get("target") == "log1p":
             pred = float(np.expm1(pred))
@@ -302,13 +464,14 @@ def predict_s1_day(req: PredictRequest):
     (e.g. meter XXX100158 on 2026-10-12 has 0.5453 kWh at 23:45 in both).
     Features: meter_code, date ('YYYY-MM-DD').
     """
+    features = _validate_s1_day(req)
     art = _load_artifact("s1")
     if art is None:
         raise _not_trained("s1")
     try:
-        date_raw = str(req.features.get("date"))[:10]
+        date_raw = str(features.get("date"))[:10]
         day = np.datetime64(date_raw, "D")
-        meter_code = req.features.get("meter_code")
+        meter_code = features.get("meter_code")
         rows, labels = [], []
         for i in range(1, 97):
             dt = day.astype("datetime64[s]") + np.timedelta64(i * 900, "s")
