@@ -283,3 +283,10 @@ def test_s6_invalid_input_returns_400(changes):
 def test_s6_unknown_source_may_still_predict():
     r = client.post("/predict/s6", json=_with(S6_PAYLOAD, source="Carrier Pigeon"))
     assert r.status_code == 200
+
+
+def test_dashboard_assets_revalidate():
+    for path in ("/", "/static/report.js", "/static/index.html"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers.get("cache-control") == "no-cache", path
