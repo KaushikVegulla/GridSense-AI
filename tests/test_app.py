@@ -163,3 +163,123 @@ def test_report_pdf_served():
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/pdf")
     assert r.content[:5] == b"%PDF-"
+
+
+# ------------------------------------------------------------- input validation
+# Blank or invalid required fields must return HTTP 400 with a short JSON
+# error — never a 500, never a confident prediction from an empty form.
+# Unknown categories may still predict; blank P1 lags must still predict
+# via the slot-profile fallback.
+
+FEED_PAYLOAD = {"features": {"feeder_name": "X", "month": "2025-10",
+                             "input_energy_kwh": 1_000_000}}
+S1_PAYLOAD = {"features": {"meter_code": "XXX100158",
+                           "interval_end_time": "2026-10-12 23:45:00"}}
+
+
+def _with(payload, **changes):
+    return {"features": {**payload["features"], **changes}}
+
+
+@pytest.mark.parametrize("path", ["/predict/s3/inspections",
+                                  "/predict/s3/feeders",
+                                  "/predict/s3/feeders/year",
+                                  "/predict/s6", "/predict/s1",
+                                  "/predict/s1/day"])
+@pytest.mark.parametrize("body", [None, {}, {"features": {}},
+                                  {"features": None}, {"features": "x"}])
+def test_missing_or_empty_body_returns_400(path, body):
+    if body is None:
+        r = client.post(path)
+    else:
+        r = client.post(path, json=body)
+    assert r.status_code == 400
+    assert r.json()["detail"]["status"] == "error"
+
+
+@pytest.mark.parametrize("path,payload", [
+    ("/predict/s3/inspections", INSP_PAYLOAD),
+    ("/predict/s3/feeders", FEED_PAYLOAD),
+    ("/predict/s6", S6_PAYLOAD),
+    ("/predict/s1", S1_PAYLOAD),
+])
+def test_empty_strings_on_required_fields_return_400(path, payload):
+    blanked = {"features": {k: "" for k in payload["features"]}}
+    r = client.post(path, json=blanked)
+    assert r.status_code == 400
+    assert r.json()["detail"]["status"] == "error"
+
+
+@pytest.mark.parametrize("changes", [
+    {"input_energy_kwh": None},
+    {"input_energy_kwh": ""},
+    {"input_energy_kwh": -5},
+    {"input_energy_kwh": 0},
+    {"input_energy_kwh": "abc"},
+    {"month": ""},
+    {"month": "2025-13"},
+    {"month": "Oct 2025"},
+])
+def test_feeders_invalid_input_returns_400(changes):
+    r = client.post("/predict/s3/feeders", json=_with(FEED_PAYLOAD, **changes))
+    assert r.status_code == 400
+
+
+def test_feeders_nan_input_returns_400():
+    r = client.post("/predict/s3/feeders",
+                    content='{"features": {"feeder_name": "X",'
+                            ' "month": "2025-10", "input_energy_kwh": NaN}}',
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 400
+
+
+@pytest.mark.parametrize("changes", [
+    {"meter_code": ""},
+    {"interval_end_time": ""},
+    {"interval_end_time": "not-a-date"},
+    {"lag1_kwh": -1},
+    {"lag28_kwh": "abc"},
+])
+def test_s1_invalid_input_returns_400(changes):
+    r = client.post("/predict/s1", json=_with(S1_PAYLOAD, **changes))
+    assert r.status_code == 400
+
+
+def test_s1_blank_lags_still_predict_via_slot_profile():
+    r = client.post("/predict/s1", json=_with(
+        S1_PAYLOAD, lag28_kwh="", lag7_kwh="", lag1_kwh=""))
+    assert r.status_code == 200
+    assert r.json()["pred_kwh_import"] == pytest.approx(0.5453, abs=1e-4)
+
+
+@pytest.mark.parametrize("changes", [
+    {"inspection_date": ""},
+    {"inspection_date": "15/10/2025"},
+    {"circle_name": ""},
+])
+def test_inspections_invalid_input_returns_400(changes):
+    r = client.post("/predict/s3/inspections",
+                    json=_with(INSP_PAYLOAD, **changes))
+    assert r.status_code == 400
+
+
+def test_inspections_unknown_circle_may_still_predict():
+    r = client.post("/predict/s3/inspections",
+                    json=_with(INSP_PAYLOAD, circle_name="Nowhere Circle"))
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize("changes", [
+    {"complaint_date": ""},
+    {"complaint_time": ""},
+    {"complaint_time": "25:99"},
+    {"source": ""},
+])
+def test_s6_invalid_input_returns_400(changes):
+    r = client.post("/predict/s6", json=_with(S6_PAYLOAD, **changes))
+    assert r.status_code == 400
+
+
+def test_s6_unknown_source_may_still_predict():
+    r = client.post("/predict/s6", json=_with(S6_PAYLOAD, source="Carrier Pigeon"))
+    assert r.status_code == 200
