@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GridSense-AI — One Spirit · Odisha Energy Innovation Hackathon 2027</title>
-<!-- Chart.js v4.4.1 (MIT) vendored locally so the demo never depends on a CDN. -->
+<!-- React 18 + htm + Chart.js, all vendored locally (MIT) so the demo
+     never depends on a CDN or venue Wi-Fi. -->
+<script src="/static/react.production.min.js"></script>
+<script src="/static/react-dom.production.min.js"></script>
+<script src="/static/htm.umd.js"></script>
 <script src="/static/chart.umd.min.js"></script>
 <style>
   :root{
@@ -25,21 +29,34 @@
   header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
   h1{font-size:2rem;margin:0;letter-spacing:.2px}
   h1 .bolt{color:var(--amber)}
-  .tagline{color:var(--muted);margin:6px 0 0;font-size:1rem}
+  .tagline{color:var(--muted);margin:6px 0 0;font-size:1rem;line-height:1.5}
   .tagline b{color:var(--text);font-weight:600}
   .health{display:flex;gap:8px;flex-wrap:wrap}
   .chip{
     display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
     background:var(--card);border:1px solid var(--border);font-size:.82rem;color:var(--muted)
   }
-  .dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+  .dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:none}
   .dot.ok{background:var(--green);box-shadow:0 0 8px rgba(52,211,153,.8)}
   .dot.bad{background:var(--red);box-shadow:0 0 8px rgba(248,113,113,.8)}
-  .tabs{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 16px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
+  button.action{
+    padding:13px 22px;border-radius:12px;cursor:pointer;font-size:.98rem;font-weight:700;
+    border:1px solid var(--border);background:var(--card);color:var(--text);min-height:48px;
+  }
+  button.action.primary{
+    border:none;background:linear-gradient(90deg,var(--amber),#ff8a00);color:#1a1200;
+  }
+  button.action:hover{filter:brightness(1.1)}
+  button.action:disabled{opacity:.55;cursor:wait}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:14px;margin-top:16px}
+  .summary:empty{display:none}
+  .tabs{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 16px}
   .tabs button{
     flex:1;min-width:210px;padding:14px 16px;border-radius:14px;cursor:pointer;text-align:left;
     background:var(--card);border:1px solid var(--border);color:var(--text);font-size:.98rem;
-    transition:border-color .15s, background .15s;
+    transition:border-color .15s, background .15s;min-height:56px;
   }
   .tabs button small{display:block;color:var(--muted);margin-top:3px;font-size:.8rem}
   .tabs button:hover{border-color:rgba(255,176,32,.55)}
@@ -52,21 +69,20 @@
   .panel.active{display:block}
   .panel h2{margin:4px 0 4px;font-size:1.25rem}
   .panel h2:not(:first-child){margin-top:30px}
-  .hint{color:var(--muted);font-size:.88rem;margin:0 0 16px}
+  .hint{color:var(--muted);font-size:.88rem;margin:0 0 16px;line-height:1.55}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
-  @media (max-width:680px){.grid{grid-template-columns:1fr}}
   label{display:block;font-size:.85rem;color:var(--muted)}
   input,select{
     width:100%;margin-top:5px;padding:11px 12px;border-radius:10px;font-size:.95rem;
     background:rgba(0,0,0,.35);border:1px solid var(--border);color:var(--text);
-    color-scheme:dark;
+    color-scheme:dark;min-height:46px;
   }
   input:focus,select:focus{outline:none;border-color:var(--cyan)}
-  input[type=range]{padding:0;accent-color:var(--amber)}
+  input[type=range]{padding:0;accent-color:var(--amber);min-height:46px}
   button.submit{
     margin-top:18px;padding:13px 26px;border:none;border-radius:12px;cursor:pointer;
     background:linear-gradient(90deg,var(--amber),#ff8a00);color:#1a1200;
-    font-size:1rem;font-weight:700;letter-spacing:.2px;
+    font-size:1rem;font-weight:700;letter-spacing:.2px;min-height:50px;
   }
   button.submit:hover{filter:brightness(1.07)}
   button.submit:disabled{opacity:.55;cursor:wait}
@@ -78,349 +94,560 @@
     background:linear-gradient(180deg,rgba(255,176,32,.10),rgba(255,176,32,.02));
   }
   .result-card .k{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-  .result-card .v{font-size:1.55rem;font-weight:750;margin-top:6px;line-height:1.15}
-  .result-card .s{color:var(--muted);font-size:.85rem;margin-top:4px}
+  .result-card .v{font-size:1.55rem;font-weight:750;margin-top:6px;line-height:1.15;overflow-wrap:anywhere}
+  .result-card .s{color:var(--muted);font-size:.85rem;margin-top:4px;line-height:1.45}
   .chart-box{margin-top:20px;border:1px solid var(--border);border-radius:14px;
-    padding:16px;background:rgba(0,0,0,.25);display:none}
-  .chart-box.show{display:block}
+    padding:16px;background:rgba(0,0,0,.25)}
   .chart-box h3{margin:0 0 10px;font-size:.95rem;color:var(--text)}
-  .chart-box p{margin:10px 0 0;color:var(--muted);font-size:.85rem}
+  .chart-box p{margin:10px 0 0;color:var(--muted);font-size:.85rem;line-height:1.55}
+  .chart-wrap{position:relative;height:300px}
   details{margin-top:16px}
-  summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+  summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:6px 0}
   pre{background:rgba(0,0,0,.45);border:1px solid var(--border);border-radius:12px;
     padding:14px;white-space:pre-wrap;word-break:break-word;font-size:.85rem;color:#c7d5ea}
   footer{margin-top:30px;color:var(--muted);font-size:.88rem;text-align:center;line-height:1.7}
   footer a{color:var(--cyan);text-decoration:none}
   footer a:hover{text-decoration:underline}
   .err{color:var(--red)}
+  .print-only{display:none}
+
+  /* ---------- mobile ---------- */
+  @media (max-width:680px){
+    .wrap{padding:20px 12px 40px}
+    h1{font-size:1.6rem}
+    .tagline{font-size:.92rem}
+    .grid{grid-template-columns:1fr}
+    .panel{padding:18px 14px;border-radius:14px}
+    .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;
+      -webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .tabs::-webkit-scrollbar{display:none}
+    .tabs button{min-width:200px;flex:none}
+    .actions button{flex:1}
+    .actions button.primary{flex:1 1 100%}
+    button.submit{width:100%}
+    .result-card .v{font-size:1.35rem}
+    .chart-wrap{height:240px}
+    .health .chip{font-size:.76rem;padding:5px 10px}
+  }
+
+  /* ---------- print / PDF export ---------- */
+  @media print{
+    body{background:#fff;color:#111}
+    .wrap{max-width:none;padding:0}
+    header .health,.actions,.tabs,.panel,footer{display:none !important}
+    h1{color:#111}.tagline{color:#444}.tagline b{color:#111}
+    .print-only{display:block;margin-top:18px}
+    .print-only h2{font-size:1.15rem;margin:20px 0 8px;color:#111}
+    .print-only table{width:100%;border-collapse:collapse;font-size:.92rem}
+    .print-only th,.print-only td{border:1px solid #bbb;padding:7px 10px;text-align:left}
+    .print-only th{background:#0b1526;color:#fff}
+    .print-only p{color:#333;line-height:1.55;font-size:.92rem}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-
-<header>
-  <div>
-    <h1><span class="bolt">⚡</span> GridSense-AI</h1>
-    <p class="tagline"><b>One grid. Three predictions. Zero invented numbers.</b><br>
-    Team One Spirit · Odisha Energy Innovation Hackathon 2027 · masked TPCODL data</p>
-  </div>
-  <div class="health" id="health">
-    <span class="chip"><span class="dot" id="dot-s3"></span>P3 · AT&amp;C</span>
-    <span class="chip"><span class="dot" id="dot-s6"></span>P6 · Grievances</span>
-    <span class="chip"><span class="dot" id="dot-s1"></span>P1 · Forecast</span>
-  </div>
-</header>
-
-<div class="tabs">
-  <button data-tab="p3" class="active">Problem 3 — AT&amp;C Loss
-    <small>Theft type + assessed amount · feeder billed energy</small></button>
-  <button data-tab="p6">Problem 6 — Grievances
-    <small>Complaint type · resolving office · resolution time</small></button>
-  <button data-tab="p1">Problem 1 — Demand Forecast
-    <small>15-minute feeder load · full-day curve</small></button>
-</div>
-
-<!-- ================= Problem 3 ================= -->
-<div class="panel active" id="panel-p3">
-  <h2>Inspection irregularity type</h2>
-  <p class="hint">Sample values are pre-filled from the verified test set — just press Predict.
-  Validation macro-F1 <b>0.415</b> vs 0.239 baseline.</p>
-  <div class="grid">
-    <label>Consumer ID (optional) <input id="p3-consumer" placeholder="consumer_id"></label>
-    <label>Inspection date <input id="p3-date" type="date" value="2025-10-15"></label>
-    <label>Circle <input id="p3-circle" value="Circle I BBSR"></label>
-    <label>Division <input id="p3-division" value="BCDD I"></label>
-    <label>Sub-division <input id="p3-subdiv" value="BBSR"></label>
-    <label>Section <input id="p3-section" value="BBSR"></label>
-  </div>
-  <button class="submit" id="btn-p3a">Predict type</button>
-  <div class="cards" id="cards-p3a"></div>
-  <details><summary>Raw API response</summary><pre id="out-p3a">Result appears here.</pre></details>
-
-  <h2>Feeder billed energy</h2>
-  <p class="hint">How much of the energy entering a feeder actually gets billed?
-  The month-mean ratio model (WAPE <b>0.207</b>) beat both LightGBM variants tried.</p>
-  <div class="grid">
-    <label>Feeder name (optional) <input id="p3b-feeder" placeholder="feeder_name"></label>
-    <label>Month <input id="p3b-month" type="month" value="2025-10"></label>
-    <label>Input energy (kWh)
-      <input id="p3b-input" type="number" step="any" value="1000000"></label>
-    <label>Slide input energy
-      <input id="p3b-slider" type="range" min="100000" max="3000000" step="50000" value="1000000"></label>
-  </div>
-  <button class="submit" id="btn-p3b">Predict billed energy</button>
-  <div class="cards" id="cards-p3b"></div>
-  <div class="chart-box" id="chartbox-p3b">
-    <h3>Seasonal billed/input ratio — 12 months at this input energy</h3>
-    <canvas id="chart-p3b" height="220"></canvas>
-    <p>Input held constant so the learned seasonal pattern shows: the billed
-    share peaks in late autumn and dips in April. That swing is the AT&amp;C
-    loss signal a DISCOM can plan inspections around.</p>
-  </div>
-  <details><summary>Raw API response</summary><pre id="out-p3b">Result appears here.</pre></details>
-</div>
-
-<!-- ================= Problem 6 ================= -->
-<div class="panel" id="panel-p6">
-  <h2>Complaint routing</h2>
-  <p class="hint">Type, resolving office, and expected resolution time in one call.
-  Type macro-F1 <b>0.409</b> vs 0.297 baseline; office via the deterministic
-  type→office mapping (macro-F1 <b>0.735</b>).</p>
-  <div class="grid">
-    <label>Source
-      <select id="p6-channel">
-        <option>Call Centre</option><option>IVRS</option><option>Mobile Application</option>
-        <option>Fuse Call Centre</option><option>Customer Care Centre</option>
-        <option>Website</option><option>Chat Bot</option><option>Social Media</option>
-        <option>E-Mail</option><option>WhatsApp</option>
-      </select>
-    </label>
-    <label>Complaint date <input id="p6-date" type="date" value="2025-10-15"></label>
-    <label>Complaint time <input id="p6-time" type="time" value="10:30"></label>
-    <label>Segment
-      <select id="p6-segment"><option>RURAL</option><option selected>URBAN</option></select>
-    </label>
-    <label>Circle <input id="p6-circle" value="Circle I BBSR"></label>
-    <label>Division <input id="p6-division" value="BCDD I"></label>
-    <label>Sub-division <input id="p6-subdiv" value="BBSR"></label>
-    <label>Section <input id="p6-section" value="BBSR"></label>
-    <label>Category
-      <select id="p6-category">
-        <option>DOM_OTH</option><option>LT_GENPRPS</option><option>LT_PMP_AGR</option>
-        <option>LT_ALD_AGR</option><option value="SIP&lt;22KVA">SIP&lt;22KVA</option>
-        <option>LT_SPBLPRS</option><option value="MIP&lt;110KVA">MIP&lt;110KVA</option>
-        <option>HT_IND_M</option><option value="HTGNPR&lt;110">HTGNPR&lt;110</option>
-        <option>BLKSUP_DOM</option><option>DKJ</option><option>HT_ALD_AGR</option>
-        <option>HTSPPBLPRS</option><option>HT_IP_AGRI</option><option>HT_PWWSP</option>
-        <option>LT_PWWSPMP</option><option>LT_AGR_IND</option><option>LT_PUB_LIT</option>
-        <option value="HTMLFT&lt;110">HTMLFT&lt;110</option>
-        <option value="LTOWNC&lt;110">LTOWNC&lt;110</option>
-        <option>HT_ALAG_IN</option><option>LT_EV</option><option>HT_LRG_IND</option>
-        <option value="HTGNPR&gt;110">HTGNPR&gt;110</option>
-        <option value="LTGNPR&gt;110">LTGNPR&gt;110</option>
-      </select>
-    </label>
-  </div>
-  <button class="submit" id="btn-p6">Predict complaint type</button>
-  <div class="cards" id="cards-p6"></div>
-  <details><summary>Raw API response</summary><pre id="out-p6">Result appears here.</pre></details>
-</div>
-
-<!-- ================= Problem 1 ================= -->
-<div class="panel" id="panel-p1">
-  <h2>15-minute feeder demand</h2>
-  <p class="hint">One interval, plus the full 96-slot day curve. Test-pattern WAPE
-  <b>0.2480</b> vs 0.2743 baseline — lag-masking in training makes October
-  forecasts work when recent history is missing.</p>
-  <div class="grid">
-    <label>Meter code <input id="p1-meter" value="XXX100158"></label>
-    <label>Interval end time <input id="p1-time" type="datetime-local" value="2026-10-12T23:45"></label>
-  </div>
-  <p class="hint" style="margin-top:14px">Optional: same-slot load (kWh) from earlier days.
-  Leave blank and the meter's typical load for that slot is used instead.</p>
-  <div class="grid">
-    <label>Same-slot load 28 days earlier (kWh) <input id="p1-lag28" type="number" step="any"></label>
-    <label>Same-slot load 7 days earlier (kWh) <input id="p1-lag7" type="number" step="any"></label>
-    <label>Same-slot load 1 day earlier (kWh) <input id="p1-lag1" type="number" step="any"></label>
-  </div>
-  <button class="submit" id="btn-p1">Predict demand (kWh)</button>
-  <div class="cards" id="cards-p1"></div>
-  <div class="chart-box" id="chartbox-p1">
-    <h3 id="chart-p1-title">Full-day forecast — 96 intervals</h3>
-    <canvas id="chart-p1" height="240"></canvas>
-    <p>Every point is the same model answering for that 15-minute slot.
-    The highlighted interval matches the single prediction above — and the
-    independently verified batch prediction file.</p>
-  </div>
-  <details><summary>Raw API response</summary><pre id="out-p1">Result appears here.</pre></details>
-</div>
-
-<footer>
-  Every number on this page comes from a trained model or a measured
-  validation metric — nothing is made up. An untrained endpoint answers
-  honestly with HTTP 503 instead of a fake prediction.<br>
-  <a href="https://github.com/KaushikVegulla/GridSense-AI">GitHub repo</a> ·
-  <a href="/health">API health</a> ·
-  <a href="/docs">API docs</a>
-</footer>
-</div>
+<div id="root"></div>
 
 <script>
-function v(id){return document.getElementById(id).value;}
-function fmt(n,d){return Number(n).toLocaleString("en-IN",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);
 
-document.querySelectorAll(".tabs button").forEach(function(btn){
-  btn.addEventListener("click",function(){
-    document.querySelectorAll(".tabs button").forEach(function(b){b.classList.remove("active");});
-    document.querySelectorAll(".panel").forEach(function(p){p.classList.remove("active");});
-    btn.classList.add("active");
-    document.getElementById("panel-"+btn.dataset.tab).classList.add("active");
-  });
-});
+const fmt = (n, d=0) => Number(n).toLocaleString("en-IN",
+  {minimumFractionDigits:d, maximumFractionDigits:d});
+const GRID = "rgba(255,255,255,.08)", TICK = "#93a4bc";
 
-// Health chips: green only when the model artifact is actually loaded.
-fetch("/health").then(function(r){return r.json();}).then(function(h){
-  var m=h.models||{};
-  function set(id,ok){document.getElementById(id).className="dot "+(ok?"ok":"bad");}
-  set("dot-s3", m.s3_inspections&&m.s3_feeders);
-  set("dot-s6", m.s6&&m.s6_office);
-  set("dot-s1", m.s1);
-}).catch(function(){});
-
-async function callApi(endpoint,features,outId){
-  var out=document.getElementById(outId);
-  out.textContent="Calling "+endpoint+" ...";
-  var res=await fetch(endpoint,{method:"POST",
+async function api(endpoint, features) {
+  const res = await fetch(endpoint, {method:"POST",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({features:features})});
-  var data=await res.json();
-  out.textContent="HTTP "+res.status+"\n"+JSON.stringify(data,null,2);
-  if(!res.ok) throw new Error(data.detail&&data.detail.message||("HTTP "+res.status));
+    body: JSON.stringify({features})});
+  const data = await res.json();
+  if (!res.ok) throw new Error((data.detail && data.detail.message) || ("HTTP " + res.status));
   return data;
 }
-function cards(id,items){
-  document.getElementById(id).innerHTML=items.map(function(c){
-    return '<div class="result-card"><div class="k">'+c[0]+'</div>'+
-           '<div class="v">'+c[1]+'</div>'+
-           (c[2]?'<div class="s">'+c[2]+'</div>':"")+"</div>";
-  }).join("");
+
+/* ---------------- small components ---------------- */
+
+function Field({label, id, value, onChange, type="text", placeholder, step}) {
+  return html`<label>${label}
+    <input id=${id} type=${type} value=${value} placeholder=${placeholder || ""}
+      step=${step} onChange=${e => onChange(e.target.value)} />
+  </label>`;
 }
-function fail(id,err){
-  document.getElementById(id).innerHTML=
-    '<div class="result-card"><div class="k">Error</div>'+
-    '<div class="v err" style="font-size:1.05rem">'+err.message+"</div></div>";
+
+function SelectField({label, id, value, onChange, options}) {
+  return html`<label>${label}
+    <select id=${id} value=${value} onChange=${e => onChange(e.target.value)}>
+      ${options.map(o => html`<option key=${o} value=${o}>${o}</option>`)}
+    </select>
+  </label>`;
 }
-var charts={};
-function drawChart(id,config){
-  if(typeof Chart==="undefined") return;  // offline fallback: cards still work
-  if(charts[id]) charts[id].destroy();
-  charts[id]=new Chart(document.getElementById(id),config);
+
+function Cards({id, items}) {
+  if (!items || !items.length) return html`<div class="cards" id=${id}></div>`;
+  return html`<div class="cards" id=${id}>
+    ${items.map((c, i) => html`
+      <div class="result-card" key=${i}>
+        <div class="k">${c[0]}</div>
+        <div class=${"v" + (c[3] ? " err" : "")}>${c[1]}</div>
+        ${c[2] ? html`<div class="s">${c[2]}</div>` : null}
+      </div>`)}
+  </div>`;
 }
-var gridColor="rgba(255,255,255,.08)", tickColor="#93a4bc";
 
-// ---- Problem 3a ----
-document.getElementById("btn-p3a").addEventListener("click",async function(){
-  var btn=this; btn.disabled=true;
-  try{
-    var d=await callApi("/predict/s3/inspections",{
-      consumer_id:v("p3-consumer"),inspection_date:v("p3-date"),
-      circle_name:v("p3-circle"),division:v("p3-division"),
-      sub_division:v("p3-subdiv"),section:v("p3-section")},"out-p3a");
-    cards("cards-p3a",[
-      ["Irregularity type",d.pred_irregularity,"predicted inspection outcome"],
-      ["Assessed amount","₹"+fmt(d.pred_final_bill_amount_inr),
-       "chained amount model on the predicted class"]
-    ]);
-  }catch(e){fail("cards-p3a",e);}
-  btn.disabled=false;
-});
+function ChartBox({id, title, caption, config}) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!config || typeof Chart === "undefined") return;
+    const chart = new Chart(ref.current, config);
+    return () => chart.destroy();
+  }, [config]);
+  if (!config) return null;
+  return html`<div class="chart-box" id=${"chartbox-" + id}>
+    <h3>${title}</h3>
+    <div class="chart-wrap"><canvas id=${"chart-" + id} ref=${ref}></canvas></div>
+    <p>${caption}</p>
+  </div>`;
+}
 
-// ---- Problem 3b (+ seasonal chart) ----
-var slider=document.getElementById("p3b-slider"), inputBox=document.getElementById("p3b-input");
-slider.addEventListener("input",function(){inputBox.value=slider.value;});
-inputBox.addEventListener("input",function(){
-  var n=parseFloat(inputBox.value);
-  if(isFinite(n)) slider.value=Math.min(3000000,Math.max(100000,n));
-});
-document.getElementById("btn-p3b").addEventListener("click",async function(){
-  var btn=this; btn.disabled=true;
-  try{
-    var feats={feeder_name:v("p3b-feeder"),month:v("p3b-month"),
-               input_energy_kwh:parseFloat(v("p3b-input"))};
-    var d=await callApi("/predict/s3/feeders",feats,"out-p3b");
-    var ratio=d.pred_billed_energy_kwh/feats.input_energy_kwh;
-    cards("cards-p3b",[
-      ["Billed energy",fmt(d.pred_billed_energy_kwh,2)+" kWh",
-       "of "+fmt(feats.input_energy_kwh)+" kWh input"],
-      ["Billed / input ratio",(ratio*100).toFixed(1)+"%",
-       "the rest is AT&C loss to hunt down"]
-    ]);
-    var y=await callApi("/predict/s3/feeders/year",{
-      start_month:v("p3b-month"),input_energy_kwh:feats.input_energy_kwh,
-      feeder_name:v("p3b-feeder")},"out-p3b");
-    document.getElementById("chartbox-p3b").classList.add("show");
-    drawChart("chart-p3b",{type:"bar",data:{
-      labels:y.months.map(function(m){return m.month;}),
-      datasets:[{label:"Billed energy (kWh)",
-        data:y.months.map(function(m){return m.pred_billed_energy_kwh;}),
-        backgroundColor:"rgba(255,176,32,.75)",borderRadius:5}]},
-      options:{responsive:true,plugins:{legend:{display:false},
-        tooltip:{callbacks:{label:function(c){
-          var m=y.months[c.dataIndex];
-          return fmt(m.pred_billed_energy_kwh,2)+" kWh · ratio "+(m.ratio*100).toFixed(1)+"%";}}}},
-        scales:{x:{ticks:{color:tickColor},grid:{color:gridColor}},
-                y:{ticks:{color:tickColor},grid:{color:gridColor}}}}});
-  }catch(e){fail("cards-p3b",e);}
-  btn.disabled=false;
-});
+function RawJson({data}) {
+  return html`<details><summary>Raw API response</summary>
+    <pre>${data ? JSON.stringify(data, null, 2) : "Result appears here."}</pre>
+  </details>`;
+}
 
-// ---- Problem 6 ----
-document.getElementById("btn-p6").addEventListener("click",async function(){
-  var btn=this; btn.disabled=true;
-  try{
-    var d=await callApi("/predict/s6",{
-      source:v("p6-channel"),complaint_date:v("p6-date"),complaint_time:v("p6-time"),
-      circle_name:v("p6-circle"),division_name:v("p6-division"),
-      sub_division_name:v("p6-subdiv"),section_name:v("p6-section"),
-      segment_rural_urban:v("p6-segment"),category:v("p6-category")},"out-p6");
-    var items=[
-      ["Complaint type",d.pred_complaint_type,"routed at intake, before a human reads it"],
-      ["Resolving office",d.pred_office,"deterministic type → office mapping"]
-    ];
-    if(d.pred_resolution_hours!==undefined)
-      items.push(["Expected resolution",fmt(d.pred_resolution_hours,2)+" hours",
-                  "≈ "+(d.pred_resolution_hours/24).toFixed(1)+" days"]);
-    cards("cards-p6",items);
-  }catch(e){fail("cards-p6",e);}
-  btn.disabled=false;
-});
+/* Schematic grid visual: the two circles with verified DAE shares from
+   the training data (S3/report.md). Schematic only — the masked data
+   carries no coordinates, so no geographic positions are claimed. */
+function GridSchematic() {
+  return html`<div class="chart-box">
+    <h3>Where the theft signal lives — DAE share by circle (schematic)</h3>
+    <svg viewBox="0 0 640 250" width="100%" role="img"
+         aria-label="Schematic: Circle I BBSR 6.7 percent DAE, Circle II BBSR 34.8 percent DAE">
+      <defs>
+        <linearGradient id="wire" x1="0" x2="1">
+          <stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#ffb020"/>
+        </linearGradient>
+      </defs>
+      <line x1="40" y1="115" x2="600" y2="115" stroke="url(#wire)" stroke-width="3"/>
+      ${[110, 250, 390, 540].map(x => html`
+        <g key=${x}>
+          <line x1=${x} y1="115" x2=${x} y2="155" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+          <circle cx=${x} cy="163" r="6" fill="#93a4bc"/>
+        </g>`)}
+      <circle cx="175" cy="115" r="52" fill="rgba(52,211,153,.16)" stroke="#34d399" stroke-width="2"/>
+      <text x="175" y="108" text-anchor="middle" fill="#e8eef7" font-size="21" font-weight="700">6.7%</text>
+      <text x="175" y="132" text-anchor="middle" fill="#93a4bc" font-size="14">DAE share</text>
+      <text x="175" y="42" text-anchor="middle" fill="#e8eef7" font-size="18" font-weight="600">Circle I BBSR</text>
+      <circle cx="465" cy="115" r="68" fill="rgba(248,113,113,.18)" stroke="#f87171" stroke-width="2"/>
+      <text x="465" y="108" text-anchor="middle" fill="#e8eef7" font-size="25" font-weight="700">34.8%</text>
+      <text x="465" y="134" text-anchor="middle" fill="#93a4bc" font-size="14">DAE share</text>
+      <text x="465" y="28" text-anchor="middle" fill="#e8eef7" font-size="18" font-weight="600">Circle II BBSR</text>
+      <text x="40" y="98" fill="#93a4bc" font-size="12">11 kV feeder →</text>
+      <text x="320" y="225" text-anchor="middle" fill="#93a4bc" font-size="12">
+        Same city, five-fold difference — location is genuinely informative.
+      </text>
+    </svg>
+    <p>Measured on the training inspections: Circle I BBSR 652 of 9,664
+    (6.7%) vs Circle II BBSR 3,142 of 9,035 (34.8%) classified DAE.
+    Schematic diagram, not a geographic map — the masked data carries
+    location names, not coordinates, so no positions are invented.</p>
+  </div>`;
+}
 
-// ---- Problem 1 (+ day curve) ----
-document.getElementById("btn-p1").addEventListener("click",async function(){
-  var btn=this; btn.disabled=true;
-  try{
-    var when=v("p1-time");
-    var d=await callApi("/predict/s1",{
-      meter_code:v("p1-meter"),interval_end_time:when,
-      lag28_kwh:v("p1-lag28")||null,lag7_kwh:v("p1-lag7")||null,
-      lag1_kwh:v("p1-lag1")||null},"out-p1");
-    var day=await callApi("/predict/s1/day",{
-      meter_code:v("p1-meter"),date:when.slice(0,10)},"out-p1");
-    cards("cards-p1",[
-      ["Predicted load",fmt(d.pred_kwh_import,4)+" kWh",
-       "interval ending "+when.replace("T"," ")],
-      ["Full-day total",fmt(day.total_kwh,2)+" kWh","sum of all 96 intervals"],
-      ["Peak interval",day.peak.time+" · "+fmt(day.peak.pred_kwh_import,4)+" kWh",
-       "highest predicted slot of the day"]
-    ]);
-    document.getElementById("chartbox-p1").classList.add("show");
-    document.getElementById("chart-p1-title").textContent=
-      "Full-day forecast — meter "+v("p1-meter")+" · "+when.slice(0,10);
-    var highlight=when.slice(11,16);
-    drawChart("chart-p1",{type:"line",data:{
-      labels:day.slots.map(function(s){return s.time;}),
-      datasets:[{label:"Predicted load (kWh)",
-        data:day.slots.map(function(s){return s.pred_kwh_import;}),
-        borderColor:"#22d3ee",backgroundColor:"rgba(34,211,238,.14)",
-        fill:true,tension:.35,pointRadius:0,
-        pointBackgroundColor:day.slots.map(function(s){
-          return s.time===highlight?"#ffb020":"#22d3ee";}),
-        pointBorderColor:day.slots.map(function(s){
-          return s.time===highlight?"#ffb020":"#22d3ee";})}]},
-      options:{responsive:true,interaction:{mode:"index",intersect:false},
-        plugins:{legend:{display:false}},
-        scales:{x:{ticks:{color:tickColor,maxTicksLimit:12},grid:{color:gridColor}},
-                y:{ticks:{color:tickColor},grid:{color:gridColor},
-                   title:{display:true,text:"kWh per 15 min",color:tickColor}}}}});
-    // Make the highlighted interval's point visible.
-    if(charts["chart-p1"]){
-      var ds=charts["chart-p1"].data.datasets[0];
-      ds.pointRadius=day.slots.map(function(s){return s.time===highlight?5:0;});
-      charts["chart-p1"].update();
+/* ---------------- main app ---------------- */
+
+const P6_SOURCES = ["Call Centre","IVRS","Mobile Application","Fuse Call Centre",
+  "Customer Care Centre","Website","Chat Bot","Social Media","E-Mail","WhatsApp"];
+const P6_CATEGORIES = ["DOM_OTH","LT_GENPRPS","LT_PMP_AGR","LT_ALD_AGR","SIP<22KVA",
+  "LT_SPBLPRS","MIP<110KVA","HT_IND_M","HTGNPR<110","BLKSUP_DOM","DKJ","HT_ALD_AGR",
+  "HTSPPBLPRS","HT_IP_AGRI","HT_PWWSP","LT_PWWSPMP","LT_AGR_IND","LT_PUB_LIT",
+  "HTMLFT<110","LTOWNC<110","HT_ALAG_IN","LT_EV","HT_LRG_IND","HTGNPR>110","LTGNPR>110"];
+
+function App() {
+  const [tab, setTab] = useState("p3");
+  const [health, setHealth] = useState({});
+  const [busy, setBusy] = useState("");
+  const [summary, setSummary] = useState(null);
+
+  const [p3aForm, setP3aForm] = useState({consumer:"", date:"2025-10-15",
+    circle:"Circle I BBSR", division:"BCDD I", subdiv:"BBSR", section:"BBSR"});
+  const [p3bForm, setP3bForm] = useState({feeder:"", month:"2025-10", input:"1000000"});
+  const [p6Form, setP6Form] = useState({source:"Call Centre", date:"2025-10-15",
+    time:"10:30", segment:"URBAN", circle:"Circle I BBSR", division:"BCDD I",
+    subdiv:"BBSR", section:"BBSR", category:"DOM_OTH"});
+  const [p1Form, setP1Form] = useState({meter:"XXX100158",
+    when:"2026-10-12T23:45", lag28:"", lag7:"", lag1:""});
+
+  const [r3a, setR3a] = useState(null);
+  const [r3b, setR3b] = useState(null);
+  const [rYear, setRYear] = useState(null);
+  const [r6, setR6] = useState(null);
+  const [r1, setR1] = useState(null);
+  const [rDay, setRDay] = useState(null);
+  const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    fetch("/health").then(r => r.json()).then(h => setHealth(h.models || {}))
+      .catch(() => {});
+  }, []);
+
+  const set = (setter, key) => v => setter(f => ({...f, [key]: v}));
+
+  async function runP3a() {
+    const d = await api("/predict/s3/inspections", {
+      consumer_id: p3aForm.consumer, inspection_date: p3aForm.date,
+      circle_name: p3aForm.circle, division: p3aForm.division,
+      sub_division: p3aForm.subdiv, section: p3aForm.section});
+    setR3a(d); return d;
+  }
+  async function runP3b() {
+    const input = parseFloat(p3bForm.input);
+    const d = await api("/predict/s3/feeders", {
+      feeder_name: p3bForm.feeder, month: p3bForm.month, input_energy_kwh: input});
+    setR3b({...d, input});
+    const y = await api("/predict/s3/feeders/year", {
+      start_month: p3bForm.month, input_energy_kwh: input,
+      feeder_name: p3bForm.feeder});
+    setRYear(y); return {d, y, input};
+  }
+  async function runP6() {
+    const d = await api("/predict/s6", {
+      source: p6Form.source, complaint_date: p6Form.date,
+      complaint_time: p6Form.time, circle_name: p6Form.circle,
+      division_name: p6Form.division, sub_division_name: p6Form.subdiv,
+      section_name: p6Form.section, segment_rural_urban: p6Form.segment,
+      category: p6Form.category});
+    setR6(d); return d;
+  }
+  async function runP1() {
+    const d = await api("/predict/s1", {
+      meter_code: p1Form.meter, interval_end_time: p1Form.when,
+      lag28_kwh: p1Form.lag28 || null, lag7_kwh: p1Form.lag7 || null,
+      lag1_kwh: p1Form.lag1 || null});
+    setR1(d);
+    const day = await api("/predict/s1/day", {
+      meter_code: p1Form.meter, date: p1Form.when.slice(0, 10)});
+    setRDay(day); return {d, day};
+  }
+
+  async function guarded(name, fn) {
+    setBusy(name);
+    setErrors(e => ({...e, [name]: null}));
+    try { await fn(); }
+    catch (err) { setErrors(e => ({...e, [name]: err.message})); }
+    setBusy("");
+  }
+
+  async function runAll() {
+    setBusy("all"); setErrors({});
+    try {
+      const a = await runP3a();
+      const b = await runP3b();
+      const c = await runP6();
+      const e = await runP1();
+      setSummary([
+        ["P3 · Theft", a.pred_irregularity + " · ₹" + fmt(a.pred_final_bill_amount_inr),
+         "inspection outcome + assessed amount"],
+        ["P3 · Billed energy", fmt(b.d.pred_billed_energy_kwh, 2) + " kWh",
+         (b.d.pred_billed_energy_kwh / b.input * 100).toFixed(1) + "% of input billed"],
+        ["P6 · Grievance", c.pred_office + " · " + fmt(c.pred_resolution_hours, 2) + " h",
+         c.pred_complaint_type],
+        ["P1 · Demand", fmt(e.d.pred_kwh_import, 4) + " kWh",
+         "peak " + e.day.peak.time + " · day total " + fmt(e.day.total_kwh, 2) + " kWh"],
+      ]);
+    } catch (err) {
+      setErrors({all: err.message});
     }
-  }catch(e){fail("cards-p1",e);}
-  btn.disabled=false;
-});
+    setBusy("");
+  }
+
+  function exportCsv() {
+    const rows = [["section", "item", "value"]];
+    if (r3a) {
+      rows.push(["P3a inspection", "irregularity_type", r3a.pred_irregularity]);
+      rows.push(["P3a inspection", "assessed_amount_inr", r3a.pred_final_bill_amount_inr]);
+    }
+    if (r3b) {
+      rows.push(["P3b feeder", "input_energy_kwh", r3b.input]);
+      rows.push(["P3b feeder", "pred_billed_energy_kwh", r3b.pred_billed_energy_kwh]);
+    }
+    if (rYear) rYear.months.forEach(m =>
+      rows.push(["P3b seasonal", m.month, m.pred_billed_energy_kwh]));
+    if (r6) {
+      rows.push(["P6 grievance", "complaint_type", r6.pred_complaint_type]);
+      rows.push(["P6 grievance", "office", r6.pred_office]);
+      rows.push(["P6 grievance", "resolution_hours", r6.pred_resolution_hours]);
+    }
+    if (r1) rows.push(["P1 demand", "pred_kwh_import", r1.pred_kwh_import]);
+    if (rDay) {
+      rows.push(["P1 day", "total_kwh", rDay.total_kwh]);
+      rows.push(["P1 day", "peak_time", rDay.peak.time]);
+      rDay.slots.forEach(s => rows.push(["P1 day curve", s.time, s.pred_kwh_import]));
+    }
+    const csv = rows.map(r => r.map(x =>
+      '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+    a.download = "gridsense-predictions.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  const hasResults = r3a || r3b || r6 || r1;
+
+  const yearConfig = rYear && {
+    type: "bar",
+    data: {labels: rYear.months.map(m => m.month),
+      datasets: [{label: "Billed energy (kWh)",
+        data: rYear.months.map(m => m.pred_billed_energy_kwh),
+        backgroundColor: "rgba(255,176,32,.75)", borderRadius: 5}]},
+    options: {responsive: true, maintainAspectRatio: false,
+      plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: c => {
+          const m = rYear.months[c.dataIndex];
+          return fmt(m.pred_billed_energy_kwh, 2) + " kWh · ratio " +
+                 (m.ratio * 100).toFixed(1) + "%"; }}}},
+      scales: {x: {ticks: {color: TICK}, grid: {color: GRID}},
+               y: {ticks: {color: TICK}, grid: {color: GRID}}}}
+  };
+
+  const highlight = p1Form.when.slice(11, 16);
+  const dayConfig = rDay && {
+    type: "line",
+    data: {labels: rDay.slots.map(s => s.time),
+      datasets: [{label: "Predicted load (kWh)",
+        data: rDay.slots.map(s => s.pred_kwh_import),
+        borderColor: "#22d3ee", backgroundColor: "rgba(34,211,238,.14)",
+        fill: true, tension: .35,
+        pointRadius: rDay.slots.map(s => s.time === highlight ? 5 : 0),
+        pointBackgroundColor: rDay.slots.map(s =>
+          s.time === highlight ? "#ffb020" : "#22d3ee"),
+        pointBorderColor: rDay.slots.map(s =>
+          s.time === highlight ? "#ffb020" : "#22d3ee")}]},
+    options: {responsive: true, maintainAspectRatio: false,
+      interaction: {mode: "index", intersect: false},
+      plugins: {legend: {display: false}},
+      scales: {x: {ticks: {color: TICK, maxTicksLimit: 12}, grid: {color: GRID}},
+               y: {ticks: {color: TICK}, grid: {color: GRID},
+                   title: {display: true, text: "kWh per 15 min", color: TICK}}}}
+  };
+
+  const errCard = name => errors[name]
+    ? [["Error", errors[name], "", true]] : null;
+
+  return html`<div class="wrap">
+    <header>
+      <div>
+        <h1><span class="bolt">⚡</span> GridSense-AI</h1>
+        <p class="tagline"><b>One grid. Three predictions. Zero invented numbers.</b><br/>
+        Team One Spirit · Odisha Energy Innovation Hackathon 2027 · masked TPCODL data</p>
+      </div>
+      <div class="health">
+        <span class="chip"><span class=${"dot " + (health.s3_inspections && health.s3_feeders ? "ok" : "")}></span>P3 · AT&C</span>
+        <span class="chip"><span class=${"dot " + (health.s6 && health.s6_office ? "ok" : "")}></span>P6 · Grievances</span>
+        <span class="chip"><span class=${"dot " + (health.s1 ? "ok" : "")}></span>P1 · Forecast</span>
+      </div>
+    </header>
+
+    <div class="actions">
+      <button class="action primary" id="btn-run-all" disabled=${busy !== ""}
+        onClick=${runAll}>
+        ${busy === "all" ? "Running all predictions…" : "▶ Run Full Prediction"}</button>
+      <button class="action" disabled=${!hasResults} onClick=${exportCsv}>
+        Export CSV</button>
+      <button class="action" disabled=${!hasResults}
+        onClick=${() => window.print()}>Export PDF</button>
+    </div>
+    ${errors.all ? html`<div class="cards">${html`
+      <div class="result-card"><div class="k">Error</div>
+      <div class="v err" style=${{fontSize: "1.05rem"}}>${errors.all}</div></div>`}</div>` : null}
+    <div class="summary" id="summary">
+      ${summary && summary.map((c, i) => html`
+        <div class="result-card" key=${i}>
+          <div class="k">${c[0]}</div><div class="v">${c[1]}</div>
+          <div class="s">${c[2]}</div>
+        </div>`)}
+    </div>
+
+    <div class="tabs">
+      ${[["p3", "Problem 3 — AT&C Loss", "Theft type + assessed amount · feeder billed energy"],
+         ["p6", "Problem 6 — Grievances", "Complaint type · resolving office · resolution time"],
+         ["p1", "Problem 1 — Demand Forecast", "15-minute feeder load · full-day curve"]]
+        .map(([id, title, sub]) => html`
+          <button key=${id} data-tab=${id} class=${tab === id ? "active" : ""}
+            onClick=${() => setTab(id)}>${title}<small>${sub}</small></button>`)}
+    </div>
+
+    <!-- Problem 3 -->
+    <div class=${"panel" + (tab === "p3" ? " active" : "")} id="panel-p3">
+      <h2>Inspection irregularity type</h2>
+      <p class="hint">Sample values are pre-filled from the verified test set — just press Predict.
+      Validation macro-F1 <b>0.415</b> vs 0.239 baseline.</p>
+      <div class="grid">
+        <${Field} label="Consumer ID (optional)" id="p3-consumer"
+          value=${p3aForm.consumer} placeholder="consumer_id"
+          onChange=${set(setP3aForm, "consumer")} />
+        <${Field} label="Inspection date" id="p3-date" type="date"
+          value=${p3aForm.date} onChange=${set(setP3aForm, "date")} />
+        <${Field} label="Circle" id="p3-circle" value=${p3aForm.circle}
+          onChange=${set(setP3aForm, "circle")} />
+        <${Field} label="Division" id="p3-division" value=${p3aForm.division}
+          onChange=${set(setP3aForm, "division")} />
+        <${Field} label="Sub-division" id="p3-subdiv" value=${p3aForm.subdiv}
+          onChange=${set(setP3aForm, "subdiv")} />
+        <${Field} label="Section" id="p3-section" value=${p3aForm.section}
+          onChange=${set(setP3aForm, "section")} />
+      </div>
+      <button class="submit" id="btn-p3a" disabled=${busy !== ""}
+        onClick=${() => guarded("p3a", runP3a)}>Predict type</button>
+      <${Cards} id="cards-p3a" items=${errCard("p3a") || (r3a && [
+        ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
+        ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
+         "chained amount model on the predicted class"]])} />
+      <${GridSchematic} />
+      <${RawJson} data=${r3a} />
+
+      <h2>Feeder billed energy</h2>
+      <p class="hint">How much of the energy entering a feeder actually gets billed?
+      The month-mean ratio model (WAPE <b>0.207</b>) beat both LightGBM variants tried.</p>
+      <div class="grid">
+        <${Field} label="Feeder name (optional)" id="p3b-feeder"
+          value=${p3bForm.feeder} placeholder="feeder_name"
+          onChange=${set(setP3bForm, "feeder")} />
+        <${Field} label="Month" id="p3b-month" type="month"
+          value=${p3bForm.month} onChange=${set(setP3bForm, "month")} />
+        <${Field} label="Input energy (kWh)" id="p3b-input" type="number" step="any"
+          value=${p3bForm.input} onChange=${set(setP3bForm, "input")} />
+        <label>Slide input energy
+          <input id="p3b-slider" type="range" min="100000" max="3000000" step="50000"
+            value=${Math.min(3000000, Math.max(100000, parseFloat(p3bForm.input) || 100000))}
+            onChange=${e => setP3bForm(f => ({...f, input: e.target.value}))} />
+        </label>
+      </div>
+      <button class="submit" id="btn-p3b" disabled=${busy !== ""}
+        onClick=${() => guarded("p3b", runP3b)}>Predict billed energy</button>
+      <${Cards} id="cards-p3b" items=${errCard("p3b") || (r3b && [
+        ["Billed energy", fmt(r3b.pred_billed_energy_kwh, 2) + " kWh",
+         "of " + fmt(r3b.input) + " kWh input"],
+        ["Billed / input ratio",
+         (r3b.pred_billed_energy_kwh / r3b.input * 100).toFixed(1) + "%",
+         "the rest is AT&C loss to hunt down"]])} />
+      <${ChartBox} id="p3b"
+        title="Seasonal billed/input ratio — 12 months at this input energy"
+        caption="Input held constant so the learned seasonal pattern shows: the billed
+          share peaks in late autumn and dips in April. That swing is the AT&C
+          loss signal a DISCOM can plan inspections around."
+        config=${yearConfig} />
+      <${RawJson} data=${rYear || r3b} />
+    </div>
+
+    <!-- Problem 6 -->
+    <div class=${"panel" + (tab === "p6" ? " active" : "")} id="panel-p6">
+      <h2>Complaint routing</h2>
+      <p class="hint">Type, resolving office, and expected resolution time in one call.
+      Type macro-F1 <b>0.409</b> vs 0.297 baseline; office via the deterministic
+      type→office mapping (macro-F1 <b>0.735</b>).</p>
+      <div class="grid">
+        <${SelectField} label="Source" id="p6-channel" value=${p6Form.source}
+          options=${P6_SOURCES} onChange=${set(setP6Form, "source")} />
+        <${Field} label="Complaint date" id="p6-date" type="date"
+          value=${p6Form.date} onChange=${set(setP6Form, "date")} />
+        <${Field} label="Complaint time" id="p6-time" type="time"
+          value=${p6Form.time} onChange=${set(setP6Form, "time")} />
+        <${SelectField} label="Segment" id="p6-segment" value=${p6Form.segment}
+          options=${["RURAL", "URBAN"]} onChange=${set(setP6Form, "segment")} />
+        <${Field} label="Circle" id="p6-circle" value=${p6Form.circle}
+          onChange=${set(setP6Form, "circle")} />
+        <${Field} label="Division" id="p6-division" value=${p6Form.division}
+          onChange=${set(setP6Form, "division")} />
+        <${Field} label="Sub-division" id="p6-subdiv" value=${p6Form.subdiv}
+          onChange=${set(setP6Form, "subdiv")} />
+        <${Field} label="Section" id="p6-section" value=${p6Form.section}
+          onChange=${set(setP6Form, "section")} />
+        <${SelectField} label="Category" id="p6-category" value=${p6Form.category}
+          options=${P6_CATEGORIES} onChange=${set(setP6Form, "category")} />
+      </div>
+      <button class="submit" id="btn-p6" disabled=${busy !== ""}
+        onClick=${() => guarded("p6", runP6)}>Predict complaint type</button>
+      <${Cards} id="cards-p6" items=${errCard("p6") || (r6 && [
+        ["Complaint type", r6.pred_complaint_type, "routed at intake, before a human reads it"],
+        ["Resolving office", r6.pred_office, "deterministic type → office mapping"],
+        ...(r6.pred_resolution_hours !== undefined
+          ? [["Expected resolution", fmt(r6.pred_resolution_hours, 2) + " hours",
+              "≈ " + (r6.pred_resolution_hours / 24).toFixed(1) + " days"]]
+          : [])])} />
+      <${RawJson} data=${r6} />
+    </div>
+
+    <!-- Problem 1 -->
+    <div class=${"panel" + (tab === "p1" ? " active" : "")} id="panel-p1">
+      <h2>15-minute feeder demand</h2>
+      <p class="hint">One interval, plus the full 96-slot day curve. Test-pattern WAPE
+      <b>0.2480</b> vs 0.2743 baseline — lag-masking in training makes October
+      forecasts work when recent history is missing.</p>
+      <div class="grid">
+        <${Field} label="Meter code" id="p1-meter" value=${p1Form.meter}
+          onChange=${set(setP1Form, "meter")} />
+        <${Field} label="Interval end time" id="p1-time" type="datetime-local"
+          value=${p1Form.when} onChange=${set(setP1Form, "when")} />
+      </div>
+      <p class="hint" style=${{marginTop: "14px"}}>Optional: same-slot load (kWh) from earlier days.
+      Leave blank and the meter's typical load for that slot is used instead.</p>
+      <div class="grid">
+        <${Field} label="Same-slot load 28 days earlier (kWh)" id="p1-lag28"
+          type="number" step="any" value=${p1Form.lag28}
+          onChange=${set(setP1Form, "lag28")} />
+        <${Field} label="Same-slot load 7 days earlier (kWh)" id="p1-lag7"
+          type="number" step="any" value=${p1Form.lag7}
+          onChange=${set(setP1Form, "lag7")} />
+        <${Field} label="Same-slot load 1 day earlier (kWh)" id="p1-lag1"
+          type="number" step="any" value=${p1Form.lag1}
+          onChange=${set(setP1Form, "lag1")} />
+      </div>
+      <button class="submit" id="btn-p1" disabled=${busy !== ""}
+        onClick=${() => guarded("p1", runP1)}>Predict demand (kWh)</button>
+      <${Cards} id="cards-p1" items=${errCard("p1") || (r1 && rDay && [
+        ["Predicted load", fmt(r1.pred_kwh_import, 4) + " kWh",
+         "interval ending " + p1Form.when.replace("T", " ")],
+        ["Full-day total", fmt(rDay.total_kwh, 2) + " kWh", "sum of all 96 intervals"],
+        ["Peak interval", rDay.peak.time + " · " + fmt(rDay.peak.pred_kwh_import, 4) + " kWh",
+         "highest predicted slot of the day"]])} />
+      <${ChartBox} id="p1"
+        title=${"Full-day forecast — meter " + p1Form.meter + " · " + p1Form.when.slice(0, 10)}
+        caption="Every point is the same model answering for that 15-minute slot.
+          The highlighted interval matches the single prediction above — and the
+          independently verified batch prediction file."
+        config=${dayConfig} />
+      <${RawJson} data=${rDay || r1} />
+    </div>
+
+    <!-- print / PDF export view -->
+    <div class="print-only">
+      <h2>Prediction summary</h2>
+      <table>
+        <tr><th>Problem</th><th>Prediction</th><th>Detail</th></tr>
+        ${summary && summary.map((c, i) => html`
+          <tr key=${i}><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)}
+      </table>
+      <p>Generated by GridSense-AI (Team One Spirit) from the live models.
+      Validation: P1 WAPE 0.2480 vs 0.2743 baseline · P3 macro-F1 0.415 vs
+      0.239 · P6 macro-F1 0.409 vs 0.297, office mapping 0.735. Every
+      figure is measured on the validation split — nothing is made up.</p>
+    </div>
+
+    <footer>
+      Every number on this page comes from a trained model or a measured
+      validation metric — nothing is made up. An untrained endpoint answers
+      honestly with HTTP 503 instead of a fake prediction.<br/>
+      <a href="https://github.com/KaushikVegulla/GridSense-AI">GitHub repo</a> ·
+      <a href="/report.pdf">Project report (PDF)</a> ·
+      <a href="/health">API health</a> ·
+      <a href="/docs">API docs</a>
+    </footer>
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
 </script>
 </body>
 </html>
