@@ -504,6 +504,18 @@ def predict_s1_day(req: PredictRequest):
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")
 
 
+@app.middleware("http")
+async def no_cache_dashboard(request, call_next):
+    """Dashboard HTML/JS must revalidate so a deploy is never masked by
+    a browser-cached old page (stale exports after an update)."""
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or (path.startswith("/static/")
+                       and path.endswith((".js", ".html"))):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.get("/")
 def index():
     return FileResponse(BASE_DIR / "app" / "static" / "index.html")
