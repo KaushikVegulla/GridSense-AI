@@ -129,6 +129,36 @@ def predict_s3_inspections(req: PredictRequest):
         raise HTTPException(status_code=500, detail={"status": "error", "message": str(exc)})
 
 
+def _feeder_billed(art, features):
+    """One feeder-month -> (billed_kwh, billed/input ratio or None).
+
+    Shared by the single-month and 12-month endpoints so both always
+    apply exactly the same model logic.
+    """
+    inp = float(features["input_energy_kwh"])
+    kind = art.get("kind")
+    if kind == "month_mean":
+        # Closed-form rule: billed = input * month-mean billed/input
+        # ratio. There is no LightGBM model and no encodings for it.
+        month_raw = str(features.get("month"))[:7]  # 'YYYY-MM'
+        dt = np.datetime64(month_raw, "M")
+        mo = int(dt.astype(int) % 12) + 1
+        ratios = art["model"]["month_mean_ratio"]
+        ratio = float(ratios.get(mo, art["model"].get("global_mean_ratio")))
+        billed = ratio * inp
+    elif kind == "ratio_lgbm":
+        X = feed_features(features, art["encodings"])
+        ratio = float(np.clip(art["model"].predict(X)[0], 0.05, 1.0))
+        billed = ratio * inp
+    elif kind == "direct_log":
+        X = feed_features(features, art["encodings"])
+        billed = float(np.expm1(art["model"].predict(X)[0]))
+        ratio = billed / inp if inp else None
+    else:
+        raise ValueError(f"Unknown P3b model kind: {kind!r}")
+    return max(billed, 0.0), ratio
+
+
 @app.post("/predict/s3/feeders")
 def predict_s3_feeders(req: PredictRequest):
     """P3b: predict billed energy (kWh) for a feeder-month."""
@@ -136,28 +166,44 @@ def predict_s3_feeders(req: PredictRequest):
     if art is None:
         raise _not_trained("s3_feeders")
     try:
-        inp = float(req.features["input_energy_kwh"])
-        kind = art.get("kind")
-        if kind == "month_mean":
-            # Closed-form rule: billed = input * month-mean billed/input
-            # ratio. There is no LightGBM model and no encodings for it.
-            month_raw = str(req.features.get("month"))[:7]  # 'YYYY-MM'
-            dt = np.datetime64(month_raw, "M")
-            mo = int(dt.astype(int) % 12) + 1
-            ratios = art["model"]["month_mean_ratio"]
-            ratio = float(ratios.get(mo, art["model"].get("global_mean_ratio")))
-            billed = ratio * inp
-        elif kind == "ratio_lgbm":
-            X = feed_features(req.features, art["encodings"])
-            ratio = float(np.clip(art["model"].predict(X)[0], 0.05, 1.0))
-            billed = ratio * inp
-        elif kind == "direct_log":
-            X = feed_features(req.features, art["encodings"])
-            billed = float(np.expm1(art["model"].predict(X)[0]))
-        else:
-            raise ValueError(f"Unknown P3b model kind: {kind!r}")
-        billed = max(billed, 0.0)
+        billed, _ = _feeder_billed(art, req.features)
         return {"status": "ok", "problem": "s3_feeders", "pred_billed_energy_kwh": round(billed, 2)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail={"status": "error", "message": str(exc)})
+
+
+@app.post("/predict/s3/feeders/year")
+def predict_s3_feeders_year(req: PredictRequest):
+    """P3b seasonal view: billed energy for 12 consecutive months at a
+    fixed monthly input energy.
+
+    Holding the input constant isolates the learned seasonal pattern:
+    the billed/input ratio the model applies to each calendar month.
+    Features: start_month ('YYYY-MM'), input_energy_kwh, feeder_name.
+    """
+    art = _load_artifact("s3_feeders")
+    if art is None:
+        raise _not_trained("s3_feeders")
+    try:
+        inp = float(req.features["input_energy_kwh"])
+        start = np.datetime64(str(req.features.get("start_month"))[:7], "M")
+        months = []
+        for k in range(12):
+            month_raw = str(start + np.timedelta64(k, "M"))
+            billed, ratio = _feeder_billed(art, {
+                "month": month_raw,
+                "input_energy_kwh": inp,
+                "feeder_name": req.features.get("feeder_name"),
+            })
+            months.append({
+                "month": month_raw,
+                "ratio": round(ratio, 4) if ratio is not None else None,
+                "pred_billed_energy_kwh": round(billed, 2),
+            })
+        return {"status": "ok", "problem": "s3_feeders_year",
+                "input_energy_kwh": inp, "months": months}
     except HTTPException:
         raise
     except Exception as exc:
@@ -238,6 +284,54 @@ def predict_s1(req: PredictRequest):
             pred = float(np.expm1(pred))
         pred = max(pred, 0.0)
         return {"status": "ok", "problem": "s1", "pred_kwh_import": round(pred, 4)}
+    except HTTPException:
+        raise
+    except Exception as exc:  # honest failure, never a made-up number
+        raise HTTPException(status_code=500, detail={"status": "error", "message": str(exc)})
+
+
+@app.post("/predict/s1/day")
+def predict_s1_day(req: PredictRequest):
+    """P1 full-day curve: all 96 interval-end predictions for one meter + date.
+
+    The same model and feature builder as /predict/s1, evaluated for every
+    15-minute interval ending 00:15 .. 00:00 (next day) in one batched
+    predict call. Per-slot lags are not supplied, so each slot uses the
+    meter's slot-profile median fallback exactly as in training — the
+    curve is therefore directly comparable to the single-interval answer
+    (e.g. meter XXX100158 on 2026-10-12 has 0.5453 kWh at 23:45 in both).
+    Features: meter_code, date ('YYYY-MM-DD').
+    """
+    art = _load_artifact("s1")
+    if art is None:
+        raise _not_trained("s1")
+    try:
+        date_raw = str(req.features.get("date"))[:10]
+        day = np.datetime64(date_raw, "D")
+        meter_code = req.features.get("meter_code")
+        rows, labels = [], []
+        for i in range(1, 97):
+            dt = day.astype("datetime64[s]") + np.timedelta64(i * 900, "s")
+            ts = str(dt).replace("T", " ")
+            rows.append(s1_features(
+                {"meter_code": meter_code, "interval_end_time": ts}, art)[0])
+            labels.append(ts[11:16])
+        preds = np.asarray(art["model"].predict(np.vstack(rows)), dtype=float)
+        if art.get("target") == "log1p":
+            preds = np.expm1(preds)
+        preds = np.clip(preds, 0, None)
+        peak = int(np.argmax(preds))
+        return {
+            "status": "ok",
+            "problem": "s1_day",
+            "meter_code": meter_code,
+            "date": date_raw,
+            "slots": [{"time": t, "pred_kwh_import": round(float(p), 4)}
+                      for t, p in zip(labels, preds)],
+            "total_kwh": round(float(preds.sum()), 4),
+            "peak": {"time": labels[peak],
+                     "pred_kwh_import": round(float(preds[peak]), 4)},
+        }
     except HTTPException:
         raise
     except Exception as exc:  # honest failure, never a made-up number
