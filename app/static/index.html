@@ -109,6 +109,8 @@
   footer a{color:var(--cyan);text-decoration:none}
   footer a:hover{text-decoration:underline}
   .err{color:var(--red)}
+  .reason{color:var(--amber);font-size:.88rem;margin-left:12px}
+  .actions .reason{margin-left:0;align-self:center}
   .print-only{display:none}
 
   /* ---------- mobile ---------- */
@@ -263,6 +265,44 @@ const P6_CATEGORIES = ["DOM_OTH","LT_GENPRPS","LT_PMP_AGR","LT_ALD_AGR","SIP<22K
   "HTSPPBLPRS","HT_IP_AGRI","HT_PWWSP","LT_PWWSPMP","LT_AGR_IND","LT_PUB_LIT",
   "HTMLFT<110","LTOWNC<110","HT_ALAG_IN","LT_EV","HT_LRG_IND","HTGNPR>110","LTGNPR>110"];
 
+/* Client-side validation mirrors the API rules: required fields must be
+   present and well-formed before any request is sent, so a blank form
+   can never POST null/NaN or look like a real answer. Each function
+   returns a short reason string, or null when the form is valid. */
+const blank = v => v === null || v === undefined || String(v).trim() === "";
+function p3aReason(f) {
+  if (blank(f.date)) return "Inspection date is required";
+  if (blank(f.circle) || blank(f.division) || blank(f.subdiv) || blank(f.section))
+    return "Circle, division, sub-division and section are required";
+  return null;
+}
+function p3bReason(f) {
+  if (blank(f.month)) return "Month is required";
+  if (blank(f.input)) return "Input energy is required";
+  const n = Number(f.input);
+  if (!isFinite(n)) return "Input energy must be a number";
+  if (n <= 0) return "Input energy must be greater than zero";
+  return null;
+}
+function p6Reason(f) {
+  if (blank(f.date)) return "Complaint date is required";
+  if (blank(f.time)) return "Complaint time is required";
+  if (blank(f.circle) || blank(f.division) || blank(f.subdiv) || blank(f.section))
+    return "Circle, division, sub-division and section are required";
+  return null;
+}
+function p1Reason(f) {
+  if (blank(f.meter)) return "Meter code is required";
+  if (blank(f.when)) return "Interval end time is required";
+  for (const [key, label] of [["lag28", "28-day"], ["lag7", "7-day"], ["lag1", "1-day"]]) {
+    if (!blank(f[key])) {
+      const n = Number(f[key]);
+      if (!isFinite(n) || n < 0) return label + " lag must be zero or more";
+    }
+  }
+  return null;
+}
+
 function App() {
   const [tab, setTab] = useState("p3");
   const [health, setHealth] = useState({});
@@ -301,7 +341,7 @@ function App() {
     setR3a(d); return d;
   }
   async function runP3b() {
-    const input = parseFloat(p3bForm.input);
+    const input = Number(p3bForm.input);
     const d = await api("/predict/s3/feeders", {
       feeder_name: p3bForm.feeder, month: p3bForm.month, input_energy_kwh: input});
     setR3b({...d, input});
@@ -320,10 +360,11 @@ function App() {
     setR6(d); return d;
   }
   async function runP1() {
-    const d = await api("/predict/s1", {
-      meter_code: p1Form.meter, interval_end_time: p1Form.when,
-      lag28_kwh: p1Form.lag28 || null, lag7_kwh: p1Form.lag7 || null,
-      lag1_kwh: p1Form.lag1 || null});
+    const features = {meter_code: p1Form.meter,
+                      interval_end_time: p1Form.when};
+    for (const key of ["lag28", "lag7", "lag1"])
+      if (!blank(p1Form[key])) features[key + "_kwh"] = Number(p1Form[key]);
+    const d = await api("/predict/s1", features);
     setR1(d);
     const day = await api("/predict/s1/day", {
       meter_code: p1Form.meter, date: p1Form.when.slice(0, 10)});
@@ -394,6 +435,9 @@ function App() {
   }
 
   const hasResults = r3a || r3b || r6 || r1;
+  const reasons = {p3a: p3aReason(p3aForm), p3b: p3bReason(p3bForm),
+                   p6: p6Reason(p6Form), p1: p1Reason(p1Form)};
+  const allReason = reasons.p3a || reasons.p3b || reasons.p6 || reasons.p1;
 
   const yearConfig = rYear && {
     type: "bar",
@@ -450,9 +494,11 @@ function App() {
     </header>
 
     <div class="actions">
-      <button class="action primary" id="btn-run-all" disabled=${busy !== ""}
+      <button class="action primary" id="btn-run-all"
+        disabled=${busy !== "" || !!allReason}
         onClick=${runAll}>
         ${busy === "all" ? "Running all predictions…" : "▶ Run Full Prediction"}</button>
+      ${allReason ? html`<span class="reason" id="reason-all">${allReason}</span>` : null}
       <button class="action" disabled=${!hasResults} onClick=${exportCsv}>
         Export CSV</button>
       <button class="action" disabled=${!hasResults}
@@ -498,8 +544,10 @@ function App() {
         <${Field} label="Section" id="p3-section" value=${p3aForm.section}
           onChange=${set(setP3aForm, "section")} />
       </div>
-      <button class="submit" id="btn-p3a" disabled=${busy !== ""}
+      <button class="submit" id="btn-p3a"
+        disabled=${busy !== "" || !!reasons.p3a}
         onClick=${() => guarded("p3a", runP3a)}>Predict type</button>
+      ${reasons.p3a ? html`<span class="reason" id="reason-p3a">${reasons.p3a}</span>` : null}
       <${Cards} id="cards-p3a" items=${errCard("p3a") || (r3a && [
         ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
         ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
@@ -524,8 +572,10 @@ function App() {
             onChange=${e => setP3bForm(f => ({...f, input: e.target.value}))} />
         </label>
       </div>
-      <button class="submit" id="btn-p3b" disabled=${busy !== ""}
+      <button class="submit" id="btn-p3b"
+        disabled=${busy !== "" || !!reasons.p3b}
         onClick=${() => guarded("p3b", runP3b)}>Predict billed energy</button>
+      ${reasons.p3b ? html`<span class="reason" id="reason-p3b">${reasons.p3b}</span>` : null}
       <${Cards} id="cards-p3b" items=${errCard("p3b") || (r3b && [
         ["Billed energy", fmt(r3b.pred_billed_energy_kwh, 2) + " kWh",
          "of " + fmt(r3b.input) + " kWh input"],
@@ -567,8 +617,10 @@ function App() {
         <${SelectField} label="Category" id="p6-category" value=${p6Form.category}
           options=${P6_CATEGORIES} onChange=${set(setP6Form, "category")} />
       </div>
-      <button class="submit" id="btn-p6" disabled=${busy !== ""}
+      <button class="submit" id="btn-p6"
+        disabled=${busy !== "" || !!reasons.p6}
         onClick=${() => guarded("p6", runP6)}>Predict complaint type</button>
+      ${reasons.p6 ? html`<span class="reason" id="reason-p6">${reasons.p6}</span>` : null}
       <${Cards} id="cards-p6" items=${errCard("p6") || (r6 && [
         ["Complaint type", r6.pred_complaint_type, "routed at intake, before a human reads it"],
         ["Resolving office", r6.pred_office, "deterministic type → office mapping"],
@@ -604,8 +656,10 @@ function App() {
           type="number" step="any" value=${p1Form.lag1}
           onChange=${set(setP1Form, "lag1")} />
       </div>
-      <button class="submit" id="btn-p1" disabled=${busy !== ""}
+      <button class="submit" id="btn-p1"
+        disabled=${busy !== "" || !!reasons.p1}
         onClick=${() => guarded("p1", runP1)}>Predict demand (kWh)</button>
+      ${reasons.p1 ? html`<span class="reason" id="reason-p1">${reasons.p1}</span>` : null}
       <${Cards} id="cards-p1" items=${errCard("p1") || (r1 && rDay && [
         ["Predicted load", fmt(r1.pred_kwh_import, 4) + " kWh",
          "interval ending " + p1Form.when.replace("T", " ")],
