@@ -38,6 +38,7 @@
   }
 
   function actionP1(r) {
+    if (!r.day) return "This interval is " + fmt(r.pred_kwh_import, 4) + " kWh.";
     return "Watch the " + r.day.peak.time + " slot. This interval is " +
       fmt(r.pred_kwh_import, 4) + " kWh.";
   }
