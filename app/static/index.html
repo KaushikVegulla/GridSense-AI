@@ -10,6 +10,7 @@
 <script src="/static/react-dom.production.min.js"></script>
 <script src="/static/htm.umd.js"></script>
 <script src="/static/chart.umd.min.js"></script>
+<script src="/static/report.js"></script>
 <style>
   :root{
     --bg:#070d1a; --bg2:#0b1526; --card:rgba(255,255,255,.045);
@@ -110,6 +111,12 @@
   footer a:hover{text-decoration:underline}
   .err{color:var(--red)}
   .reason{color:var(--amber);font-size:.88rem;margin-left:12px}
+  .action-line{margin-top:16px;padding:13px 16px;border-left:3px solid var(--amber);
+    background:rgba(255,176,32,.07);border-radius:0 12px 12px 0;
+    font-size:.98rem;line-height:1.55}
+  .action-line b{color:var(--amber);font-weight:700}
+  .result-card .a{color:var(--text);font-size:.86rem;margin-top:9px;line-height:1.5;
+    border-top:1px solid var(--border);padding-top:9px}
   .actions .reason{margin-left:0;align-self:center}
   .print-only{display:none}
 
@@ -334,30 +341,34 @@ function App() {
   const set = (setter, key) => v => setter(f => ({...f, [key]: v}));
 
   async function runP3a() {
-    const d = await api("/predict/s3/inspections", {
-      consumer_id: p3aForm.consumer, inspection_date: p3aForm.date,
-      circle_name: p3aForm.circle, division: p3aForm.division,
-      sub_division: p3aForm.subdiv, section: p3aForm.section});
-    setR3a(d); return d;
+    const inputs = {consumer_id: p3aForm.consumer,
+      inspection_date: p3aForm.date, circle_name: p3aForm.circle,
+      division: p3aForm.division, sub_division: p3aForm.subdiv,
+      section: p3aForm.section};
+    const d = await api("/predict/s3/inspections", inputs);
+    const result = {...d, inputs};
+    setR3a(result); return result;
   }
   async function runP3b() {
     const input = Number(p3bForm.input);
-    const d = await api("/predict/s3/feeders", {
-      feeder_name: p3bForm.feeder, month: p3bForm.month, input_energy_kwh: input});
-    setR3b({...d, input});
+    const inputs = {feeder_name: p3bForm.feeder, month: p3bForm.month,
+                    input_energy_kwh: input};
+    const d = await api("/predict/s3/feeders", inputs);
+    setR3b({...d, input, inputs});
     const y = await api("/predict/s3/feeders/year", {
       start_month: p3bForm.month, input_energy_kwh: input,
       feeder_name: p3bForm.feeder});
     setRYear(y); return {d, y, input};
   }
   async function runP6() {
-    const d = await api("/predict/s6", {
-      source: p6Form.source, complaint_date: p6Form.date,
+    const inputs = {source: p6Form.source, complaint_date: p6Form.date,
       complaint_time: p6Form.time, circle_name: p6Form.circle,
       division_name: p6Form.division, sub_division_name: p6Form.subdiv,
       section_name: p6Form.section, segment_rural_urban: p6Form.segment,
-      category: p6Form.category});
-    setR6(d); return d;
+      category: p6Form.category};
+    const d = await api("/predict/s6", inputs);
+    const result = {...d, inputs};
+    setR6(result); return result;
   }
   async function runP1() {
     const features = {meter_code: p1Form.meter,
@@ -365,7 +376,9 @@ function App() {
     for (const key of ["lag28", "lag7", "lag1"])
       if (!blank(p1Form[key])) features[key + "_kwh"] = Number(p1Form[key]);
     const d = await api("/predict/s1", features);
-    setR1(d);
+    setR1({...d, inputs: {meter_code: p1Form.meter,
+      interval_end_time: p1Form.when, lag28_kwh: p1Form.lag28,
+      lag7_kwh: p1Form.lag7, lag1_kwh: p1Form.lag1}});
     const day = await api("/predict/s1/day", {
       meter_code: p1Form.meter, date: p1Form.when.slice(0, 10)});
     setRDay(day); return {d, day};
@@ -382,20 +395,11 @@ function App() {
   async function runAll() {
     setBusy("all"); setErrors({});
     try {
-      const a = await runP3a();
-      const b = await runP3b();
-      const c = await runP6();
-      const e = await runP1();
-      setSummary([
-        ["P3 · Theft", a.pred_irregularity + " · ₹" + fmt(a.pred_final_bill_amount_inr),
-         "inspection outcome + assessed amount"],
-        ["P3 · Billed energy", fmt(b.d.pred_billed_energy_kwh, 2) + " kWh",
-         (b.d.pred_billed_energy_kwh / b.input * 100).toFixed(1) + "% of input billed"],
-        ["P6 · Grievance", c.pred_office + " · " + fmt(c.pred_resolution_hours, 2) + " h",
-         c.pred_complaint_type],
-        ["P1 · Demand", fmt(e.d.pred_kwh_import, 4) + " kWh",
-         "peak " + e.day.peak.time + " · day total " + fmt(e.day.total_kwh, 2) + " kWh"],
-      ]);
+      await runP3a();
+      await runP3b();
+      await runP6();
+      await runP1();
+      setSummary(true);
     } catch (err) {
       setErrors({all: err.message});
     }
@@ -476,6 +480,26 @@ function App() {
                    title: {display: true, text: "kWh per 15 min", color: TICK}}}}
   };
 
+  const exportState = {
+    p3a: r3a,
+    p3b: r3b ? {...r3b, months: rYear ? rYear.months : null} : null,
+    p6: r6,
+    p1: r1 ? {...r1, day: rDay} : null,
+  };
+  const actions = GridSenseReport.actionLines(exportState);
+  const summaryCards = summary && r3a && r3b && r6 && r1 && rDay ? [
+    ["P3 · Theft", r3a.pred_irregularity + " · ₹" + fmt(r3a.pred_final_bill_amount_inr),
+     "inspection outcome + assessed amount", actions.p3a],
+    ["P3 · Billed energy", fmt(r3b.pred_billed_energy_kwh, 2) + " kWh",
+     (r3b.pred_billed_energy_kwh / r3b.input * 100).toFixed(1) + "% of input billed",
+     actions.p3b],
+    ["P6 · Grievance", r6.pred_office + " · " + fmt(r6.pred_resolution_hours, 2) + " h",
+     r6.pred_complaint_type, actions.p6],
+    ["P1 · Demand", fmt(r1.pred_kwh_import, 4) + " kWh",
+     "peak " + rDay.peak.time + " · day total " + fmt(rDay.total_kwh, 2) + " kWh",
+     actions.p1],
+  ] : null;
+
   const errCard = name => errors[name]
     ? [["Error", errors[name], "", true]] : null;
 
@@ -508,10 +532,11 @@ function App() {
       <div class="result-card"><div class="k">Error</div>
       <div class="v err" style=${{fontSize: "1.05rem"}}>${errors.all}</div></div>`}</div>` : null}
     <div class="summary" id="summary">
-      ${summary && summary.map((c, i) => html`
+      ${summaryCards && summaryCards.map((c, i) => html`
         <div class="result-card" key=${i}>
           <div class="k">${c[0]}</div><div class="v">${c[1]}</div>
           <div class="s">${c[2]}</div>
+          <div class="a">${c[3]}</div>
         </div>`)}
     </div>
 
@@ -552,6 +577,7 @@ function App() {
         ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
         ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
          "chained amount model on the predicted class"]])} />
+      ${actions.p3a ? html`<div class="action-line" id="action-p3a"><b>Action:</b> ${actions.p3a}</div>` : null}
       <${GridSchematic} />
       <${RawJson} data=${r3a} />
 
@@ -588,6 +614,7 @@ function App() {
           share peaks in late autumn and dips in April. That swing is the AT&C
           loss signal a DISCOM can plan inspections around."
         config=${yearConfig} />
+      ${actions.p3b ? html`<div class="action-line" id="action-p3b"><b>Action:</b> ${actions.p3b}</div>` : null}
       <${RawJson} data=${rYear || r3b} />
     </div>
 
@@ -628,6 +655,7 @@ function App() {
           ? [["Expected resolution", fmt(r6.pred_resolution_hours, 2) + " hours",
               "≈ " + (r6.pred_resolution_hours / 24).toFixed(1) + " days"]]
           : [])])} />
+      ${actions.p6 ? html`<div class="action-line" id="action-p6"><b>Action:</b> ${actions.p6}</div>` : null}
       <${RawJson} data=${r6} />
     </div>
 
@@ -672,6 +700,7 @@ function App() {
           The highlighted interval matches the single prediction above — and the
           independently verified batch prediction file."
         config=${dayConfig} />
+      ${actions.p1 ? html`<div class="action-line" id="action-p1"><b>Action:</b> ${actions.p1}</div>` : null}
       <${RawJson} data=${rDay || r1} />
     </div>
 
@@ -680,7 +709,7 @@ function App() {
       <h2>Prediction summary</h2>
       <table>
         <tr><th>Problem</th><th>Prediction</th><th>Detail</th></tr>
-        ${summary && summary.map((c, i) => html`
+        ${summaryCards && summaryCards.map((c, i) => html`
           <tr key=${i}><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)}
       </table>
       <p>Generated by GridSense-AI (Team One Spirit) from the live models.
