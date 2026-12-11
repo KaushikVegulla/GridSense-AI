@@ -156,3 +156,10 @@ def test_s3_feeders_year_seasonal_ratios():
     assert april["pred_billed_energy_kwh"] == pytest.approx(597818.14, abs=0.01)
     # Seasonal pattern is real: October's ratio exceeds April's.
     assert months[0]["ratio"] > april["ratio"]
+
+
+def test_report_pdf_served():
+    r = client.get("/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/pdf")
+    assert r.content[:5] == b"%PDF-"
