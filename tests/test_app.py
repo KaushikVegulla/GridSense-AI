@@ -124,3 +124,35 @@ def test_dom_is_real_day_of_month():
     #             days_since_start, month, year, dom, dow
     assert row[5] == 10  # month
     assert row[7] == 15  # dom
+
+
+def test_s1_day_curve_96_slots_and_anchor_value():
+    r = client.post("/predict/s1/day", json={
+        "features": {"meter_code": "XXX100158", "date": "2026-10-12"}})
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["slots"]) == 96
+    assert body["slots"][0]["time"] == "00:15"
+    assert body["slots"][-1]["time"] == "00:00"
+    # The 23:45 slot must reproduce the verified single-interval value.
+    slot_2345 = next(s for s in body["slots"] if s["time"] == "23:45")
+    assert slot_2345["pred_kwh_import"] == pytest.approx(0.5453, abs=1e-4)
+    values = [s["pred_kwh_import"] for s in body["slots"]]
+    assert all(v >= 0 for v in values)
+    assert body["total_kwh"] == pytest.approx(sum(values), abs=0.01)
+    assert body["peak"]["pred_kwh_import"] == pytest.approx(max(values), abs=1e-4)
+
+
+def test_s3_feeders_year_seasonal_ratios():
+    r = client.post("/predict/s3/feeders/year", json={
+        "features": {"start_month": "2025-10", "input_energy_kwh": 1_000_000,
+                     "feeder_name": "X"}})
+    assert r.status_code == 200
+    months = r.json()["months"]
+    assert len(months) == 12
+    assert months[0]["month"] == "2025-10"
+    assert months[0]["pred_billed_energy_kwh"] == pytest.approx(706751.05, abs=0.01)
+    april = next(m for m in months if m["month"] == "2026-04")
+    assert april["pred_billed_energy_kwh"] == pytest.approx(597818.14, abs=0.01)
+    # Seasonal pattern is real: October's ratio exceeds April's.
+    assert months[0]["ratio"] > april["ratio"]
