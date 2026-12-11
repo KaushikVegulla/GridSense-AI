@@ -547,6 +547,10 @@ function App() {
         ["Irregularity type", r3a.pred_irregularity, "predicted inspection outcome"],
         ["Assessed amount", "₹" + fmt(r3a.pred_final_bill_amount_inr),
          "chained amount model on the predicted class"]])} />
+      ${r3a ? html`<p class="hint" id="caveat-p3a" style=${{marginTop: "14px"}}>
+        Amount model WAPE is about 0.66, so the rupees are a queue target,
+        not a bill to serve. FSMTR and NOIRR predictions are set to ₹0
+        because those classes are ₹0 in training.</p>` : null}
       ${actions.p3a ? html`<div class="action-line" id="action-p3a"><b>Action:</b> ${actions.p3a}</div>` : null}
       <${GridSchematic} />
       <${RawJson} data=${r3a} />
