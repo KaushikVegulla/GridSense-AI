@@ -311,6 +311,9 @@
         }
         y -= line.size + 7;
       });
+      stream += "BT /F1 9 Tf 48 36 Td (Team One Spirit | Odisha Energy " +
+        "Innovation Hackathon 2027 | masked TPCODL data | validation " +
+        "split) Tj ET\n";
       var contentId = add("<< /Length " + stream.length + " >>\nstream\n" +
                           stream + "endstream");
       pageIds.push(add("<< /Type /Page /Parent PAGES /MediaBox [0 0 595 842] " +
