@@ -344,3 +344,16 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="s
 @app.get("/")
 def index():
     return FileResponse(BASE_DIR / "app" / "static" / "index.html")
+
+
+@app.get("/report.pdf")
+def report_pdf():
+    """Project report PDF (generated from metrics.json by
+    scripts/make_report.py and committed under docs/)."""
+    path = BASE_DIR / "docs" / "project-report.pdf"
+    if not path.exists():
+        raise HTTPException(status_code=404,
+                            detail={"status": "error",
+                                    "message": "report not generated yet"})
+    return FileResponse(path, media_type="application/pdf",
+                        filename="gridsense-project-report.pdf")
