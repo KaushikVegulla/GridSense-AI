@@ -191,8 +191,11 @@ def test_default_pdf_text_is_complete_and_not_clipped():
     pdf = run_report_js("report.buildPdf(state)", FIXTURE)
     lines = pdf_drawn_lines(pdf)
     assert lines, "no drawn text found in PDF"
-    assert all(len(line) <= 90 for line in lines), \
-        [line for line in lines if len(line) > 90]
+    # The 9pt page footer is one long line by design; body lines cap at 90.
+    body = [line for line in lines if "validation split" not in line
+            or "Team One Spirit |" not in line]
+    assert all(len(line) <= 90 for line in body), \
+        [line for line in body if len(line) > 90]
     text = " ".join(" ".join(lines).split())
     for needle in ["feeder checks", "office mapping 0.735", "0.5453",
                    "Section Office", "46.25", "70.7%", "2026-04",
@@ -219,3 +222,33 @@ def test_dashboard_has_caveat_and_say_this():
     assert "queue target" in html
     assert "FSMTR and NOIRR predictions are set to" in html
     assert 'id="say-this"' in html
+
+
+FOOTER = ("Team One Spirit | Odisha Energy Innovation Hackathon 2027 | "
+          "masked TPCODL data | validation split")
+
+
+def test_default_pdf_footer_and_page_count():
+    pdf = run_report_js("report.buildPdf(state)", FIXTURE)
+    lines = pdf_drawn_lines(pdf)
+    text = " ".join(" ".join(lines).split())
+    for needle in ["feeder checks", "office mapping 0.735", "Say this",
+                   "0.5453", "7,06,751.05", "Section Office", "46.25",
+                   "59.8", "0.66", "queue target"]:
+        assert needle in text, needle
+    page_count = pdf.count("/Type /Page /Parent")
+    assert page_count == 2
+    assert lines.count(FOOTER) == page_count
+    body_lines = [line for line in lines if line != FOOTER]
+    assert all(len(line) <= 90 for line in body_lines)
+
+
+def test_dashboard_caveat_and_chart_caption():
+    html = " ".join(INDEX_HTML.read_text(encoding="utf-8").split())
+    assert ("Amount model WAPE is about 0.66, so the rupees are a queue "
+            "target, not a bill to serve. FSMTR and NOIRR predictions "
+            "are set to") in html
+    assert ("Input held constant so the learned seasonal pattern shows: "
+            "the billed share peaks in late autumn and dips in April. "
+            "That swing is the AT&C loss signal a DISCOM can plan "
+            "inspections around.") in html
