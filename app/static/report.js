@@ -190,6 +190,10 @@
                        ai.section].join(" / "));
       row("Predicted irregularity type", a.pred_irregularity);
       row("Assessed amount", "Rs " + fmt(a.pred_final_bill_amount_inr));
+      lines.push({text: "Amount model WAPE is about 0.66, so the rupees " +
+        "are a queue target, not a bill to serve. FSMTR and NOIRR " +
+        "predictions are set to Rs 0 because those classes are Rs 0 " +
+        "in training.", size: 11});
       act(actions.p3a);
     }
     if (state.p3b) {
