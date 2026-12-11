@@ -2,140 +2,425 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>One Spirit — Odisha Energy Hackathon Stage 2 (prototype)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GridSense-AI — One Spirit · Odisha Energy Innovation Hackathon 2027</title>
+<!-- Chart.js v4.4.1 (MIT) vendored locally so the demo never depends on a CDN. -->
+<script src="/static/chart.umd.min.js"></script>
 <style>
-  body { font-family: sans-serif; max-width: 720px; margin: 2em auto; padding: 0 1em; }
-  h1 { font-size: 1.4em; }
-  .tabs button { padding: 0.5em 1em; margin-right: 0.3em; cursor: pointer; }
-  .tabs button.active { font-weight: bold; }
-  .panel { display: none; border: 1px solid #ccc; padding: 1em; margin-top: 0.5em; }
-  .panel.active { display: block; }
-  label { display: block; margin: 0.5em 0 0.2em; font-size: 0.9em; }
-  input, select { width: 100%; padding: 0.4em; box-sizing: border-box; }
-  button.submit { margin-top: 1em; padding: 0.5em 1.2em; }
-  pre { background: #f4f4f4; padding: 1em; white-space: pre-wrap; word-break: break-word; }
-  .note { color: #555; font-size: 0.9em; }
+  :root{
+    --bg:#070d1a; --bg2:#0b1526; --card:rgba(255,255,255,.045);
+    --border:rgba(255,255,255,.10); --text:#e8eef7; --muted:#93a4bc;
+    --amber:#ffb020; --cyan:#22d3ee; --green:#34d399; --red:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--text); min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(255,176,32,.14), transparent 60%),
+      radial-gradient(800px 500px at -10% 10%, rgba(34,211,238,.12), transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:28px 18px 48px}
+  header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+  h1{font-size:2rem;margin:0;letter-spacing:.2px}
+  h1 .bolt{color:var(--amber)}
+  .tagline{color:var(--muted);margin:6px 0 0;font-size:1rem}
+  .tagline b{color:var(--text);font-weight:600}
+  .health{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+    background:var(--card);border:1px solid var(--border);font-size:.82rem;color:var(--muted)
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+  .dot.ok{background:var(--green);box-shadow:0 0 8px rgba(52,211,153,.8)}
+  .dot.bad{background:var(--red);box-shadow:0 0 8px rgba(248,113,113,.8)}
+  .tabs{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 16px}
+  .tabs button{
+    flex:1;min-width:210px;padding:14px 16px;border-radius:14px;cursor:pointer;text-align:left;
+    background:var(--card);border:1px solid var(--border);color:var(--text);font-size:.98rem;
+    transition:border-color .15s, background .15s;
+  }
+  .tabs button small{display:block;color:var(--muted);margin-top:3px;font-size:.8rem}
+  .tabs button:hover{border-color:rgba(255,176,32,.55)}
+  .tabs button.active{
+    border-color:var(--amber);
+    background:linear-gradient(180deg,rgba(255,176,32,.16),rgba(255,176,32,.05));
+  }
+  .panel{display:none;background:var(--card);border:1px solid var(--border);
+    border-radius:18px;padding:24px;backdrop-filter:blur(6px)}
+  .panel.active{display:block}
+  .panel h2{margin:4px 0 4px;font-size:1.25rem}
+  .panel h2:not(:first-child){margin-top:30px}
+  .hint{color:var(--muted);font-size:.88rem;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+  @media (max-width:680px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:.85rem;color:var(--muted)}
+  input,select{
+    width:100%;margin-top:5px;padding:11px 12px;border-radius:10px;font-size:.95rem;
+    background:rgba(0,0,0,.35);border:1px solid var(--border);color:var(--text);
+    color-scheme:dark;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--cyan)}
+  input[type=range]{padding:0;accent-color:var(--amber)}
+  button.submit{
+    margin-top:18px;padding:13px 26px;border:none;border-radius:12px;cursor:pointer;
+    background:linear-gradient(90deg,var(--amber),#ff8a00);color:#1a1200;
+    font-size:1rem;font-weight:700;letter-spacing:.2px;
+  }
+  button.submit:hover{filter:brightness(1.07)}
+  button.submit:disabled{opacity:.55;cursor:wait}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+    gap:14px;margin-top:20px}
+  .cards:empty{display:none}
+  .result-card{
+    border:1px solid rgba(255,176,32,.35);border-radius:14px;padding:16px 18px;
+    background:linear-gradient(180deg,rgba(255,176,32,.10),rgba(255,176,32,.02));
+  }
+  .result-card .k{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .result-card .v{font-size:1.55rem;font-weight:750;margin-top:6px;line-height:1.15}
+  .result-card .s{color:var(--muted);font-size:.85rem;margin-top:4px}
+  .chart-box{margin-top:20px;border:1px solid var(--border);border-radius:14px;
+    padding:16px;background:rgba(0,0,0,.25);display:none}
+  .chart-box.show{display:block}
+  .chart-box h3{margin:0 0 10px;font-size:.95rem;color:var(--text)}
+  .chart-box p{margin:10px 0 0;color:var(--muted);font-size:.85rem}
+  details{margin-top:16px}
+  summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+  pre{background:rgba(0,0,0,.45);border:1px solid var(--border);border-radius:12px;
+    padding:14px;white-space:pre-wrap;word-break:break-word;font-size:.85rem;color:#c7d5ea}
+  footer{margin-top:30px;color:var(--muted);font-size:.88rem;text-align:center;line-height:1.7}
+  footer a{color:var(--cyan);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  .err{color:var(--red)}
 </style>
 </head>
 <body>
-<h1>One Spirit — Energy Hackathon Stage 2 (prototype)</h1>
-<p class="note">Skeleton build. Each tab calls the backend; until a model is trained the
-backend answers honestly with “model not trained yet” instead of a fake prediction.</p>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1><span class="bolt">⚡</span> GridSense-AI</h1>
+    <p class="tagline"><b>One grid. Three predictions. Zero invented numbers.</b><br>
+    Team One Spirit · Odisha Energy Innovation Hackathon 2027 · masked TPCODL data</p>
+  </div>
+  <div class="health" id="health">
+    <span class="chip"><span class="dot" id="dot-s3"></span>P3 · AT&amp;C</span>
+    <span class="chip"><span class="dot" id="dot-s6"></span>P6 · Grievances</span>
+    <span class="chip"><span class="dot" id="dot-s1"></span>P1 · Forecast</span>
+  </div>
+</header>
 
 <div class="tabs">
-  <button data-tab="p3" class="active">Problem 3 — AT&amp;C Loss</button>
-  <button data-tab="p6">Problem 6 — Grievances</button>
-  <button data-tab="p1">Problem 1 — Demand Forecast</button>
+  <button data-tab="p3" class="active">Problem 3 — AT&amp;C Loss
+    <small>Theft type + assessed amount · feeder billed energy</small></button>
+  <button data-tab="p6">Problem 6 — Grievances
+    <small>Complaint type · resolving office · resolution time</small></button>
+  <button data-tab="p1">Problem 1 — Demand Forecast
+    <small>15-minute feeder load · full-day curve</small></button>
 </div>
 
+<!-- ================= Problem 3 ================= -->
 <div class="panel active" id="panel-p3">
-  <h2>Problem 3a — Inspection irregularity type</h2>
-  <label>Consumer ID <input id="p3-consumer" placeholder="consumer_id"></label>
-  <label>Inspection date <input id="p3-date" type="date"></label>
-  <label>Circle <input id="p3-circle"></label>
-  <label>Division <input id="p3-division"></label>
-  <label>Sub-division <input id="p3-subdiv"></label>
-  <label>Section <input id="p3-section"></label>
-  <button class="submit" onclick="callApi('/predict/s3/inspections', {
-    consumer_id: v('p3-consumer'), inspection_date: v('p3-date'),
-    circle_name: v('p3-circle'), division: v('p3-division'),
-    sub_division: v('p3-subdiv'), section: v('p3-section')}, 'out-p3a')">Predict type</button>
-  <pre id="out-p3a">Result appears here.</pre>
+  <h2>Inspection irregularity type</h2>
+  <p class="hint">Sample values are pre-filled from the verified test set — just press Predict.
+  Validation macro-F1 <b>0.415</b> vs 0.239 baseline.</p>
+  <div class="grid">
+    <label>Consumer ID (optional) <input id="p3-consumer" placeholder="consumer_id"></label>
+    <label>Inspection date <input id="p3-date" type="date" value="2025-10-15"></label>
+    <label>Circle <input id="p3-circle" value="Circle I BBSR"></label>
+    <label>Division <input id="p3-division" value="BCDD I"></label>
+    <label>Sub-division <input id="p3-subdiv" value="BBSR"></label>
+    <label>Section <input id="p3-section" value="BBSR"></label>
+  </div>
+  <button class="submit" id="btn-p3a">Predict type</button>
+  <div class="cards" id="cards-p3a"></div>
+  <details><summary>Raw API response</summary><pre id="out-p3a">Result appears here.</pre></details>
 
-  <h2>Problem 3b — Feeder billed energy</h2>
-  <label>Feeder name <input id="p3b-feeder" placeholder="feeder_name"></label>
-  <label>Month <input id="p3b-month" type="month"></label>
-  <label>Input energy (kWh) <input id="p3b-input" type="number" step="any"></label>
-  <button class="submit" onclick="callApi('/predict/s3/feeders', {
-    feeder_name: v('p3b-feeder'), month: v('p3b-month'),
-    input_energy_kwh: parseFloat(v('p3b-input'))}, 'out-p3b')">Predict billed energy</button>
-  <pre id="out-p3b">Result appears here.</pre>
+  <h2>Feeder billed energy</h2>
+  <p class="hint">How much of the energy entering a feeder actually gets billed?
+  The month-mean ratio model (WAPE <b>0.207</b>) beat both LightGBM variants tried.</p>
+  <div class="grid">
+    <label>Feeder name (optional) <input id="p3b-feeder" placeholder="feeder_name"></label>
+    <label>Month <input id="p3b-month" type="month" value="2025-10"></label>
+    <label>Input energy (kWh)
+      <input id="p3b-input" type="number" step="any" value="1000000"></label>
+    <label>Slide input energy
+      <input id="p3b-slider" type="range" min="100000" max="3000000" step="50000" value="1000000"></label>
+  </div>
+  <button class="submit" id="btn-p3b">Predict billed energy</button>
+  <div class="cards" id="cards-p3b"></div>
+  <div class="chart-box" id="chartbox-p3b">
+    <h3>Seasonal billed/input ratio — 12 months at this input energy</h3>
+    <canvas id="chart-p3b" height="220"></canvas>
+    <p>Input held constant so the learned seasonal pattern shows: the billed
+    share peaks in late autumn and dips in April. That swing is the AT&amp;C
+    loss signal a DISCOM can plan inspections around.</p>
+  </div>
+  <details><summary>Raw API response</summary><pre id="out-p3b">Result appears here.</pre></details>
 </div>
 
+<!-- ================= Problem 6 ================= -->
 <div class="panel" id="panel-p6">
-  <h2>Problem 6 — Complaint type</h2>
-  <label>Source
-    <select id="p6-channel">
-      <option>Call Centre</option><option>IVRS</option><option>Mobile Application</option>
-      <option>Fuse Call Centre</option><option>Customer Care Centre</option>
-      <option>Website</option><option>Chat Bot</option><option>Social Media</option>
-      <option>E-Mail</option><option>WhatsApp</option>
-    </select>
-  </label>
-  <label>Complaint date <input id="p6-date" type="date"></label>
-  <label>Complaint time <input id="p6-time" type="time"></label>
-  <label>Circle <input id="p6-circle"></label>
-  <label>Division <input id="p6-division"></label>
-  <label>Sub-division <input id="p6-subdiv"></label>
-  <label>Section <input id="p6-section"></label>
-  <label>Segment
-    <select id="p6-segment"><option>RURAL</option><option>URBAN</option></select>
-  </label>
-  <label>Category
-    <select id="p6-category">
-      <option>DOM_OTH</option><option>LT_GENPRPS</option><option>LT_PMP_AGR</option>
-      <option>LT_ALD_AGR</option><option value="SIP&lt;22KVA">SIP&lt;22KVA</option>
-      <option>LT_SPBLPRS</option><option value="MIP&lt;110KVA">MIP&lt;110KVA</option>
-      <option>HT_IND_M</option><option value="HTGNPR&lt;110">HTGNPR&lt;110</option>
-      <option>BLKSUP_DOM</option><option>DKJ</option><option>HT_ALD_AGR</option>
-      <option>HTSPPBLPRS</option><option>HT_IP_AGRI</option><option>HT_PWWSP</option>
-      <option>LT_PWWSPMP</option><option>LT_AGR_IND</option><option>LT_PUB_LIT</option>
-      <option value="HTMLFT&lt;110">HTMLFT&lt;110</option>
-      <option value="LTOWNC&lt;110">LTOWNC&lt;110</option>
-      <option>HT_ALAG_IN</option><option>LT_EV</option><option>HT_LRG_IND</option>
-      <option value="HTGNPR&gt;110">HTGNPR&gt;110</option>
-      <option value="LTGNPR&gt;110">LTGNPR&gt;110</option>
-    </select>
-  </label>
-  <button class="submit" onclick="callApi('/predict/s6', {
-    source: v('p6-channel'), complaint_date: v('p6-date'), complaint_time: v('p6-time'),
-    circle_name: v('p6-circle'), division_name: v('p6-division'),
-    sub_division_name: v('p6-subdiv'), section_name: v('p6-section'),
-    segment_rural_urban: v('p6-segment'), category: v('p6-category')}, 'out-p6')">Predict complaint type</button>
-  <pre id="out-p6">Result appears here.</pre>
+  <h2>Complaint routing</h2>
+  <p class="hint">Type, resolving office, and expected resolution time in one call.
+  Type macro-F1 <b>0.409</b> vs 0.297 baseline; office via the deterministic
+  type→office mapping (macro-F1 <b>0.735</b>).</p>
+  <div class="grid">
+    <label>Source
+      <select id="p6-channel">
+        <option>Call Centre</option><option>IVRS</option><option>Mobile Application</option>
+        <option>Fuse Call Centre</option><option>Customer Care Centre</option>
+        <option>Website</option><option>Chat Bot</option><option>Social Media</option>
+        <option>E-Mail</option><option>WhatsApp</option>
+      </select>
+    </label>
+    <label>Complaint date <input id="p6-date" type="date" value="2025-10-15"></label>
+    <label>Complaint time <input id="p6-time" type="time" value="10:30"></label>
+    <label>Segment
+      <select id="p6-segment"><option>RURAL</option><option selected>URBAN</option></select>
+    </label>
+    <label>Circle <input id="p6-circle" value="Circle I BBSR"></label>
+    <label>Division <input id="p6-division" value="BCDD I"></label>
+    <label>Sub-division <input id="p6-subdiv" value="BBSR"></label>
+    <label>Section <input id="p6-section" value="BBSR"></label>
+    <label>Category
+      <select id="p6-category">
+        <option>DOM_OTH</option><option>LT_GENPRPS</option><option>LT_PMP_AGR</option>
+        <option>LT_ALD_AGR</option><option value="SIP&lt;22KVA">SIP&lt;22KVA</option>
+        <option>LT_SPBLPRS</option><option value="MIP&lt;110KVA">MIP&lt;110KVA</option>
+        <option>HT_IND_M</option><option value="HTGNPR&lt;110">HTGNPR&lt;110</option>
+        <option>BLKSUP_DOM</option><option>DKJ</option><option>HT_ALD_AGR</option>
+        <option>HTSPPBLPRS</option><option>HT_IP_AGRI</option><option>HT_PWWSP</option>
+        <option>LT_PWWSPMP</option><option>LT_AGR_IND</option><option>LT_PUB_LIT</option>
+        <option value="HTMLFT&lt;110">HTMLFT&lt;110</option>
+        <option value="LTOWNC&lt;110">LTOWNC&lt;110</option>
+        <option>HT_ALAG_IN</option><option>LT_EV</option><option>HT_LRG_IND</option>
+        <option value="HTGNPR&gt;110">HTGNPR&gt;110</option>
+        <option value="LTGNPR&gt;110">LTGNPR&gt;110</option>
+      </select>
+    </label>
+  </div>
+  <button class="submit" id="btn-p6">Predict complaint type</button>
+  <div class="cards" id="cards-p6"></div>
+  <details><summary>Raw API response</summary><pre id="out-p6">Result appears here.</pre></details>
 </div>
 
+<!-- ================= Problem 1 ================= -->
 <div class="panel" id="panel-p1">
-  <h2>Problem 1 — 15-minute feeder demand</h2>
-  <label>Meter code <input id="p1-meter" placeholder="METER_CODE"></label>
-  <label>Interval end time <input id="p1-time" type="datetime-local"></label>
-  <p class="note">Optional: same-slot load (kWh) from earlier days. Leave blank and the
-  meter's typical load for that slot is used instead.</p>
-  <label>Same-slot load 28 days earlier (kWh) <input id="p1-lag28" type="number" step="any"></label>
-  <label>Same-slot load 7 days earlier (kWh) <input id="p1-lag7" type="number" step="any"></label>
-  <label>Same-slot load 1 day earlier (kWh) <input id="p1-lag1" type="number" step="any"></label>
-  <button class="submit" onclick="callApi('/predict/s1', {
-    meter_code: v('p1-meter'), interval_end_time: v('p1-time'),
-    lag28_kwh: v('p1-lag28') || null, lag7_kwh: v('p1-lag7') || null,
-    lag1_kwh: v('p1-lag1') || null}, 'out-p1')">Predict demand (kWh)</button>
-  <pre id="out-p1">Result appears here.</pre>
+  <h2>15-minute feeder demand</h2>
+  <p class="hint">One interval, plus the full 96-slot day curve. Test-pattern WAPE
+  <b>0.2480</b> vs 0.2743 baseline — lag-masking in training makes October
+  forecasts work when recent history is missing.</p>
+  <div class="grid">
+    <label>Meter code <input id="p1-meter" value="XXX100158"></label>
+    <label>Interval end time <input id="p1-time" type="datetime-local" value="2026-10-12T23:45"></label>
+  </div>
+  <p class="hint" style="margin-top:14px">Optional: same-slot load (kWh) from earlier days.
+  Leave blank and the meter's typical load for that slot is used instead.</p>
+  <div class="grid">
+    <label>Same-slot load 28 days earlier (kWh) <input id="p1-lag28" type="number" step="any"></label>
+    <label>Same-slot load 7 days earlier (kWh) <input id="p1-lag7" type="number" step="any"></label>
+    <label>Same-slot load 1 day earlier (kWh) <input id="p1-lag1" type="number" step="any"></label>
+  </div>
+  <button class="submit" id="btn-p1">Predict demand (kWh)</button>
+  <div class="cards" id="cards-p1"></div>
+  <div class="chart-box" id="chartbox-p1">
+    <h3 id="chart-p1-title">Full-day forecast — 96 intervals</h3>
+    <canvas id="chart-p1" height="240"></canvas>
+    <p>Every point is the same model answering for that 15-minute slot.
+    The highlighted interval matches the single prediction above — and the
+    independently verified batch prediction file.</p>
+  </div>
+  <details><summary>Raw API response</summary><pre id="out-p1">Result appears here.</pre></details>
+</div>
+
+<footer>
+  Every number on this page comes from a trained model or a measured
+  validation metric — nothing is made up. An untrained endpoint answers
+  honestly with HTTP 503 instead of a fake prediction.<br>
+  <a href="https://github.com/KaushikVegulla/GridSense-AI">GitHub repo</a> ·
+  <a href="/health">API health</a> ·
+  <a href="/docs">API docs</a>
+</footer>
 </div>
 
 <script>
-function v(id) { return document.getElementById(id).value; }
-document.querySelectorAll('.tabs button').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.remove('active'); });
-    document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
-    btn.classList.add('active');
-    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+function v(id){return document.getElementById(id).value;}
+function fmt(n,d){return Number(n).toLocaleString("en-IN",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+
+document.querySelectorAll(".tabs button").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll(".tabs button").forEach(function(b){b.classList.remove("active");});
+    document.querySelectorAll(".panel").forEach(function(p){p.classList.remove("active");});
+    btn.classList.add("active");
+    document.getElementById("panel-"+btn.dataset.tab).classList.add("active");
   });
 });
-async function callApi(endpoint, features, outId) {
-  var out = document.getElementById(outId);
-  out.textContent = 'Calling ' + endpoint + ' ...';
-  try {
-    var res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ features: features })
-    });
-    var data = await res.json();
-    out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(data, null, 2);
-  } catch (e) {
-    out.textContent = 'Request failed: ' + e;
-  }
+
+// Health chips: green only when the model artifact is actually loaded.
+fetch("/health").then(function(r){return r.json();}).then(function(h){
+  var m=h.models||{};
+  function set(id,ok){document.getElementById(id).className="dot "+(ok?"ok":"bad");}
+  set("dot-s3", m.s3_inspections&&m.s3_feeders);
+  set("dot-s6", m.s6&&m.s6_office);
+  set("dot-s1", m.s1);
+}).catch(function(){});
+
+async function callApi(endpoint,features,outId){
+  var out=document.getElementById(outId);
+  out.textContent="Calling "+endpoint+" ...";
+  var res=await fetch(endpoint,{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({features:features})});
+  var data=await res.json();
+  out.textContent="HTTP "+res.status+"\n"+JSON.stringify(data,null,2);
+  if(!res.ok) throw new Error(data.detail&&data.detail.message||("HTTP "+res.status));
+  return data;
 }
+function cards(id,items){
+  document.getElementById(id).innerHTML=items.map(function(c){
+    return '<div class="result-card"><div class="k">'+c[0]+'</div>'+
+           '<div class="v">'+c[1]+'</div>'+
+           (c[2]?'<div class="s">'+c[2]+'</div>':"")+"</div>";
+  }).join("");
+}
+function fail(id,err){
+  document.getElementById(id).innerHTML=
+    '<div class="result-card"><div class="k">Error</div>'+
+    '<div class="v err" style="font-size:1.05rem">'+err.message+"</div></div>";
+}
+var charts={};
+function drawChart(id,config){
+  if(typeof Chart==="undefined") return;  // offline fallback: cards still work
+  if(charts[id]) charts[id].destroy();
+  charts[id]=new Chart(document.getElementById(id),config);
+}
+var gridColor="rgba(255,255,255,.08)", tickColor="#93a4bc";
+
+// ---- Problem 3a ----
+document.getElementById("btn-p3a").addEventListener("click",async function(){
+  var btn=this; btn.disabled=true;
+  try{
+    var d=await callApi("/predict/s3/inspections",{
+      consumer_id:v("p3-consumer"),inspection_date:v("p3-date"),
+      circle_name:v("p3-circle"),division:v("p3-division"),
+      sub_division:v("p3-subdiv"),section:v("p3-section")},"out-p3a");
+    cards("cards-p3a",[
+      ["Irregularity type",d.pred_irregularity,"predicted inspection outcome"],
+      ["Assessed amount","₹"+fmt(d.pred_final_bill_amount_inr),
+       "chained amount model on the predicted class"]
+    ]);
+  }catch(e){fail("cards-p3a",e);}
+  btn.disabled=false;
+});
+
+// ---- Problem 3b (+ seasonal chart) ----
+var slider=document.getElementById("p3b-slider"), inputBox=document.getElementById("p3b-input");
+slider.addEventListener("input",function(){inputBox.value=slider.value;});
+inputBox.addEventListener("input",function(){
+  var n=parseFloat(inputBox.value);
+  if(isFinite(n)) slider.value=Math.min(3000000,Math.max(100000,n));
+});
+document.getElementById("btn-p3b").addEventListener("click",async function(){
+  var btn=this; btn.disabled=true;
+  try{
+    var feats={feeder_name:v("p3b-feeder"),month:v("p3b-month"),
+               input_energy_kwh:parseFloat(v("p3b-input"))};
+    var d=await callApi("/predict/s3/feeders",feats,"out-p3b");
+    var ratio=d.pred_billed_energy_kwh/feats.input_energy_kwh;
+    cards("cards-p3b",[
+      ["Billed energy",fmt(d.pred_billed_energy_kwh,2)+" kWh",
+       "of "+fmt(feats.input_energy_kwh)+" kWh input"],
+      ["Billed / input ratio",(ratio*100).toFixed(1)+"%",
+       "the rest is AT&C loss to hunt down"]
+    ]);
+    var y=await callApi("/predict/s3/feeders/year",{
+      start_month:v("p3b-month"),input_energy_kwh:feats.input_energy_kwh,
+      feeder_name:v("p3b-feeder")},"out-p3b");
+    document.getElementById("chartbox-p3b").classList.add("show");
+    drawChart("chart-p3b",{type:"bar",data:{
+      labels:y.months.map(function(m){return m.month;}),
+      datasets:[{label:"Billed energy (kWh)",
+        data:y.months.map(function(m){return m.pred_billed_energy_kwh;}),
+        backgroundColor:"rgba(255,176,32,.75)",borderRadius:5}]},
+      options:{responsive:true,plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:function(c){
+          var m=y.months[c.dataIndex];
+          return fmt(m.pred_billed_energy_kwh,2)+" kWh · ratio "+(m.ratio*100).toFixed(1)+"%";}}}},
+        scales:{x:{ticks:{color:tickColor},grid:{color:gridColor}},
+                y:{ticks:{color:tickColor},grid:{color:gridColor}}}}});
+  }catch(e){fail("cards-p3b",e);}
+  btn.disabled=false;
+});
+
+// ---- Problem 6 ----
+document.getElementById("btn-p6").addEventListener("click",async function(){
+  var btn=this; btn.disabled=true;
+  try{
+    var d=await callApi("/predict/s6",{
+      source:v("p6-channel"),complaint_date:v("p6-date"),complaint_time:v("p6-time"),
+      circle_name:v("p6-circle"),division_name:v("p6-division"),
+      sub_division_name:v("p6-subdiv"),section_name:v("p6-section"),
+      segment_rural_urban:v("p6-segment"),category:v("p6-category")},"out-p6");
+    var items=[
+      ["Complaint type",d.pred_complaint_type,"routed at intake, before a human reads it"],
+      ["Resolving office",d.pred_office,"deterministic type → office mapping"]
+    ];
+    if(d.pred_resolution_hours!==undefined)
+      items.push(["Expected resolution",fmt(d.pred_resolution_hours,2)+" hours",
+                  "≈ "+(d.pred_resolution_hours/24).toFixed(1)+" days"]);
+    cards("cards-p6",items);
+  }catch(e){fail("cards-p6",e);}
+  btn.disabled=false;
+});
+
+// ---- Problem 1 (+ day curve) ----
+document.getElementById("btn-p1").addEventListener("click",async function(){
+  var btn=this; btn.disabled=true;
+  try{
+    var when=v("p1-time");
+    var d=await callApi("/predict/s1",{
+      meter_code:v("p1-meter"),interval_end_time:when,
+      lag28_kwh:v("p1-lag28")||null,lag7_kwh:v("p1-lag7")||null,
+      lag1_kwh:v("p1-lag1")||null},"out-p1");
+    var day=await callApi("/predict/s1/day",{
+      meter_code:v("p1-meter"),date:when.slice(0,10)},"out-p1");
+    cards("cards-p1",[
+      ["Predicted load",fmt(d.pred_kwh_import,4)+" kWh",
+       "interval ending "+when.replace("T"," ")],
+      ["Full-day total",fmt(day.total_kwh,2)+" kWh","sum of all 96 intervals"],
+      ["Peak interval",day.peak.time+" · "+fmt(day.peak.pred_kwh_import,4)+" kWh",
+       "highest predicted slot of the day"]
+    ]);
+    document.getElementById("chartbox-p1").classList.add("show");
+    document.getElementById("chart-p1-title").textContent=
+      "Full-day forecast — meter "+v("p1-meter")+" · "+when.slice(0,10);
+    var highlight=when.slice(11,16);
+    drawChart("chart-p1",{type:"line",data:{
+      labels:day.slots.map(function(s){return s.time;}),
+      datasets:[{label:"Predicted load (kWh)",
+        data:day.slots.map(function(s){return s.pred_kwh_import;}),
+        borderColor:"#22d3ee",backgroundColor:"rgba(34,211,238,.14)",
+        fill:true,tension:.35,pointRadius:0,
+        pointBackgroundColor:day.slots.map(function(s){
+          return s.time===highlight?"#ffb020":"#22d3ee";}),
+        pointBorderColor:day.slots.map(function(s){
+          return s.time===highlight?"#ffb020":"#22d3ee";})}]},
+      options:{responsive:true,interaction:{mode:"index",intersect:false},
+        plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:tickColor,maxTicksLimit:12},grid:{color:gridColor}},
+                y:{ticks:{color:tickColor},grid:{color:gridColor},
+                   title:{display:true,text:"kWh per 15 min",color:tickColor}}}}});
+    // Make the highlighted interval's point visible.
+    if(charts["chart-p1"]){
+      var ds=charts["chart-p1"].data.datasets[0];
+      ds.pointRadius=day.slots.map(function(s){return s.time===highlight?5:0;});
+      charts["chart-p1"].update();
+    }
+  }catch(e){fail("cards-p1",e);}
+  btn.disabled=false;
+});
 </script>
 </body>
 </html>
