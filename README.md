@@ -8,7 +8,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7-02569B?style=for-the-badge)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-11%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Tests-13%20passing-success?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
 **Team One Spirit's entry for the Odisha Energy Innovation Hackathon 2027** —
@@ -30,13 +30,31 @@ and consumer grievance intelligence.
 ## 🌐 Live Demo
 
 **[gridsense-ai-gnme.onrender.com](https://gridsense-ai-gnme.onrender.com)** — the working
-prototype, deployed from this repo (`main`). All three models are live;
-try the sample values listed under [Screenshots](#-screenshots) and you
-will get exactly the numbers shown there.
+prototype, deployed from this repo (`main`). All three models are live
+behind a dark energy dashboard — result cards, a 96-slot day-curve chart
+for P1, and a 12-month seasonal chart for P3b. The verified sample values
+are pre-filled in every form: press Predict and you get exactly the
+numbers shown under [Screenshots](#-screenshots).
 *(Free-tier hosting: the first load after idle can take ~50 seconds.)*
 
 Health check: [`/health`](https://gridsense-ai-gnme.onrender.com/health)
 returns every model flag `true`.
+
+---
+
+## 📚 Documentation
+
+Project documentation for the 4–5 Jan 2027 final demo, in `docs/`:
+
+- **[Technical note](docs/technical-note.md)** — problem, solution,
+  innovation, ablation studies (including why the month-mean rule beat
+  LightGBM), impact, and honest limits, mapped to the evaluation criteria.
+- **[Project report (PDF)](docs/project-report.pdf)** — 3-page summary with
+  charts; every number generated from `metrics.json` by
+  `scripts/make_report.py`, never typed by hand.
+- **[3-minute demo script](docs/demo-video-script.md)** — timed segments,
+  exact on-screen actions with the verified sample values, full
+  voiceover text, and a recording checklist.
 
 ---
 
@@ -69,7 +87,10 @@ the model first predicts the irregularity type, then a second model
 chained on that prediction estimates the amount. **Bottom (P3b):** a
 feeder that took in 1,000,000 kWh in October 2025 is predicted to bill
 **706,751.05 kWh** — a month-mean billed/input ratio learned from the
-data, which beat both LightGBM variants tried for this target.
+data, which beat both LightGBM variants tried for this target. The chart
+below the cards holds the input constant across 12 months, exposing the
+learned seasonal pattern: the billed share peaks in late autumn and dips
+in April — the AT&C loss signal a DISCOM can plan inspections around.
 
 ### Problem 6 — Grievances: type, office, and resolution time in one call
 
@@ -92,6 +113,8 @@ prediction file (3,771,493 test rows), so the app and the file agree to
 the last decimal. Leave the lag fields blank — as here — and the model
 falls back to the meter's typical load for that time slot, which is
 what makes October forecasts possible when recent history is missing.
+The chart shows the full day — all 96 intervals from one batched call —
+with the predicted interval highlighted on the curve.
 
 ---
 
@@ -162,7 +185,7 @@ model artifacts (.pkl) + metrics.json + report.md
 FastAPI app ── app/features.py rebuilds each training feature row
         │      exactly, so train and serve can never drift apart
         ▼
-one static page, three tabs — one per problem
+energy dashboard: three tabs, result cards, live charts
 ```
 
 Three design decisions worth knowing:
@@ -198,12 +221,14 @@ Three design decisions worth knowing:
 ├── app/                 — the prototype web app
 │   ├── main.py          — one endpoint per problem; honest 503 if untrained
 │   ├── features.py      — feature builders mirroring the training scripts
-│   └── static/index.html — three tabs (Problem 3 / 6 / 1)
+│   └── static/           — dashboard (index.html + vendored Chart.js)
 ├── S1/                  — Problem 1: training scripts, model, metrics, report
 ├── S3/                  — Problem 3: training script, models, predictions, report
 ├── S6/                  — Problem 6: training script, models, predictions, report
 ├── tests/               — pytest suite (endpoints + metric helpers)
-└── docs/screenshots/    — the screenshots above, from the live app
+├── scripts/              — report generator (reads metrics.json)
+└── docs/                 — technical note, project report PDF, demo script,
+                            screenshots/ (from the live app)
 ```
 
 ---
@@ -242,7 +267,7 @@ never a made-up prediction.
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest -q     # 11 passed
+.venv/bin/pytest -q     # 13 passed
 ```
 
 The endpoint tests encode the verified live values as regression
