@@ -150,7 +150,9 @@
 
   /* ---------------- PDF export ----------------
    * A small hand-built PDF (no library, no browser print dialog) from
-   * the same state as the CSV. Only predicted problems appear. */
+   * the same state as the CSV. Only predicted problems appear.
+   * Layout is paginated by y position: content never enters the
+   * footer zone, so text cannot overlap the footer. */
 
   function pdfText(s) {
     return String(s)
@@ -161,25 +163,30 @@
       .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   }
 
-  function reportLines(state) {
+  function wrapText(text, maxChars) {
+    var words = pdfText(text).split(" ");
+    var lines = [];
+    var current = "";
+    words.forEach(function (word) {
+      if (current && (current + " " + word).length > maxChars) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = current ? current + " " + word : word;
+      }
+    });
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  /* Structured blocks: heading / row / para / action. */
+  function reportBlocks(state) {
     var actions = actionLines(state);
-    var lines = [
-      {text: "GridSense-AI - prediction report", size: 17, bold: true},
-      {text: "Team One Spirit | Odisha Energy Innovation Hackathon 2027",
-       size: 11},
-      {text: "One grid. Three predictions. Zero invented numbers.", size: 11},
-      {text: "", size: 11},
-    ];
-    var head = function (t) {
-      lines.push({text: t, size: 13, bold: true});
-    };
-    var row = function (k, v) {
-      lines.push({text: k + ": " + v, size: 11});
-    };
-    var act = function (t) {
-      lines.push({text: "Action: " + t, size: 11, bold: true});
-      lines.push({text: "", size: 11});
-    };
+    var blocks = [];
+    var head = function (t) { blocks.push({type: "heading", text: t}); };
+    var row = function (k, v) { blocks.push({type: "row", k: k, v: v}); };
+    var para = function (t) { blocks.push({type: "para", text: t}); };
+    var act = function (t) { blocks.push({type: "action", text: t}); };
 
     if (state.p3a) {
       var a = state.p3a, ai = a.inputs;
@@ -190,10 +197,9 @@
                        ai.section].join(" / "));
       row("Predicted irregularity type", a.pred_irregularity);
       row("Assessed amount", "Rs " + fmt(a.pred_final_bill_amount_inr));
-      lines.push({text: "Amount model WAPE is about 0.66, so the rupees " +
-        "are a queue target, not a bill to serve. FSMTR and NOIRR " +
-        "predictions are set to Rs 0 because those classes are Rs 0 " +
-        "in training.", size: 11});
+      para("Amount model WAPE is about 0.66, so the rupees are a queue " +
+        "target, not a bill to serve. FSMTR and NOIRR predictions are " +
+        "set to Rs 0 because those classes are Rs 0 in training.");
       act(actions.p3a);
     }
     if (state.p3b) {
@@ -249,73 +255,140 @@
       }
       act(actions.p1);
     }
-
     if (state.p3a && state.p3b && state.p6 && state.p1) {
       head("Say this");
-      [actions.p3a, actions.p3b, actions.p6, actions.p1].forEach(
-        function (t) { lines.push({text: t, size: 11}); });
-      lines.push({text: "", size: 11});
+      [actions.p3a, actions.p3b, actions.p6, actions.p1].forEach(para);
     }
-    lines.push({text: "Source: measured on the validation split, masked " +
-      "TPCODL data, no invented coordinates. Validation: P1 WAPE 0.2480 " +
-      "vs 0.2743 baseline; P3 macro-F1 0.415 vs 0.239; P6 macro-F1 " +
-      "0.409 vs 0.297, office mapping 0.735.", size: 10});
+    blocks.push({type: "source", text:
+      "Source: measured on the validation split, masked TPCODL data, " +
+      "no invented coordinates. Validation: P1 WAPE 0.2480 vs 0.2743 " +
+      "baseline; P3 macro-F1 0.415 vs 0.239; P6 macro-F1 0.409 vs " +
+      "0.297, office mapping 0.735."});
+    return blocks;
+  }
+
+  /* Flat text lines, kept for tests and simple consumers. */
+  function reportLines(state) {
+    var lines = [
+      {text: "GridSense-AI - prediction report", size: 17, bold: true},
+      {text: "Team One Spirit | Odisha Energy Innovation Hackathon 2027",
+       size: 11},
+      {text: "One grid. Three predictions. Zero invented numbers.", size: 11},
+      {text: "", size: 11},
+    ];
+    reportBlocks(state).forEach(function (block) {
+      if (block.type === "heading")
+        lines.push({text: block.text, size: 13, bold: true});
+      else if (block.type === "row")
+        lines.push({text: block.k + ": " + block.v, size: 11});
+      else if (block.type === "action") {
+        lines.push({text: "Action: " + block.text, size: 11, bold: true});
+        lines.push({text: "", size: 11});
+      } else lines.push({text: block.text, size: 11});
+    });
     return lines;
   }
 
-  function wrapLine(line, maxChars) {
-    var words = line.text.split(" ");
-    var wrapped = [];
-    var current = "";
-    words.forEach(function (word) {
-      if (current && (current + " " + word).length > maxChars) {
-        wrapped.push(current);
-        current = word;
-      } else {
-        current = current ? current + " " + word : word;
+  function buildPdf(state) {
+    var LEFT = 48, RIGHT = 547, WIDTH = RIGHT - LEFT;
+    var TOP = 788, BOTTOM = 72;  // content stays above the footer zone
+    var NAVY = "0.07 0.11 0.20", GRAY = "0.42 0.46 0.53",
+        AMBER = "1 0.69 0.13", BAND = "0.93 0.95 0.98",
+        ACTION_BG = "1 0.97 0.90", WHITE = "1 1 1", BLACK = "0.10 0.12 0.16";
+
+    var pages = [[]];       // array of content-stream strings
+    var y = TOP;
+    var stream = function () { return pages[pages.length - 1]; };
+    var put = function (s) { pages[pages.length - 1].push(s); };
+    var newPage = function () { pages.push([]); y = TOP; };
+    var ensure = function (height) {
+      if (y - height < BOTTOM) newPage();
+    };
+    var text = function (x, yy, str, size, bold, color) {
+      put("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + color +
+          " rg " + x + " " + yy + " Td (" + str + ") Tj ET\n");
+    };
+    var rect = function (x, yy, w, h, color) {
+      put(color + " rg " + x + " " + yy + " " + w + " " + h + " re f\n");
+    };
+
+    /* Header */
+    text(LEFT, y, "GridSense-AI - prediction report", 19, true, NAVY);
+    y -= 24;
+    text(LEFT, y, "Team One Spirit | Odisha Energy Innovation Hackathon 2027",
+         11, false, GRAY);
+    y -= 17;
+    text(LEFT, y, "One grid. Three predictions. Zero invented numbers.",
+         11, false, GRAY);
+    y -= 14;
+    rect(LEFT, y, WIDTH, 2.5, AMBER);
+    y -= 26;
+
+    reportBlocks(state).forEach(function (block) {
+      if (block.type === "heading") {
+        ensure(52);  // keep heading with the lines that follow
+        rect(LEFT, y - 7, WIDTH, 24, BAND);
+        rect(LEFT, y - 7, 3.5, 24, AMBER);
+        text(LEFT + 12, y, pdfText(block.text), 12.5, true, NAVY);
+        y -= 34;
+      } else if (block.type === "row") {
+        var valueLines = wrapText(block.v, 52);
+        ensure(valueLines.length * 15 + 2);
+        text(LEFT + 12, y, pdfText(block.k), 10.5, false, GRAY);
+        valueLines.forEach(function (line, i) {
+          text(LEFT + 215, y - i * 15, line, 10.5, false, BLACK);
+        });
+        y -= valueLines.length * 15 + 2;
+      } else if (block.type === "para") {
+        var paraLines = wrapText(block.text, 88);
+        ensure(paraLines.length * 15 + 4);
+        paraLines.forEach(function (line, i) {
+          text(LEFT + 12, y - i * 15, line, 10.5, false, BLACK);
+        });
+        y -= paraLines.length * 15 + 6;
+      } else if (block.type === "action") {
+        var actionLines = wrapText("Action: " + block.text, 84);
+        var boxH = actionLines.length * 15 + 14;
+        ensure(boxH + 14);
+        y -= 4;
+        rect(LEFT, y - boxH + 16, WIDTH, boxH, ACTION_BG);
+        rect(LEFT, y - boxH + 16, 3.5, boxH, AMBER);
+        actionLines.forEach(function (line, i) {
+          text(LEFT + 12, y - 2 - i * 15, line, 10.5, true, NAVY);
+        });
+        y -= boxH + 12;
+      } else if (block.type === "source") {
+        var sourceLines = wrapText(block.text, 88);
+        ensure(sourceLines.length * 13 + 16);
+        y -= 6;
+        rect(LEFT, y + 8, WIDTH, 0.8, "0.82 0.85 0.89");
+        sourceLines.forEach(function (line, i) {
+          text(LEFT, y - 8 - i * 13, line, 9.5, false, GRAY);
+        });
+        y -= sourceLines.length * 13 + 16;
       }
     });
-    if (current) wrapped.push(current);
-    return wrapped.map(function (text) {
-      return {text: text, size: line.size, bold: line.bold};
-    });
-  }
 
-  function buildPdf(state) {
-    var lines = [];
-    reportLines(state).forEach(function (line) {
-      if (line.text) {
-        var safe = {text: pdfText(line.text), size: line.size,
-                    bold: line.bold};
-        lines = lines.concat(wrapLine(safe, 85));
-      } else lines.push(line);
+    /* Footer on every page, below the content zone. */
+    pages.forEach(function (pageOps, idx) {
+      pageOps.push("0.82 0.85 0.89 RG 0.8 w " + LEFT + " 54 m " + RIGHT +
+                   " 54 l S\n");
+      pageOps.push("BT /F1 8.5 Tf " + GRAY + " rg " + LEFT +
+        " 40 Td (Team One Spirit | Odisha Energy Innovation Hackathon " +
+        "2027 | masked TPCODL data | validation split) Tj ET\n");
+      pageOps.push("BT /F1 8.5 Tf " + GRAY + " rg 500 40 Td (Page " +
+        (idx + 1) + " of " + pages.length + ") Tj ET\n");
     });
-    var perPage = 44;
-    var pages = [];
-    for (var i = 0; i < lines.length; i += perPage)
-      pages.push(lines.slice(i, i + perPage));
 
     var objects = [];
     var add = function (body) { objects.push(body); return objects.length; };
-
     var fontReg = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
     var fontBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
     var pageIds = [];
-    pages.forEach(function (pageLines) {
-      var stream = "";
-      var y = 800;
-      pageLines.forEach(function (line) {
-        if (line.text) {
-          stream += "BT /" + (line.bold ? "F2" : "F1") + " " + line.size +
-            " Tf 48 " + y + " Td (" + line.text + ") Tj ET\n";
-        }
-        y -= line.size + 7;
-      });
-      stream += "BT /F1 9 Tf 48 36 Td (Team One Spirit | Odisha Energy " +
-        "Innovation Hackathon 2027 | masked TPCODL data | validation " +
-        "split) Tj ET\n";
-      var contentId = add("<< /Length " + stream.length + " >>\nstream\n" +
-                          stream + "endstream");
+    pages.forEach(function (pageOps) {
+      var content = pageOps.join("");
+      var contentId = add("<< /Length " + content.length + " >>\nstream\n" +
+                          content + "endstream");
       pageIds.push(add("<< /Type /Page /Parent PAGES /MediaBox [0 0 595 842] " +
         "/Resources << /Font << /F1 " + fontReg + " 0 R /F2 " + fontBold +
         " 0 R >> >> /Contents " + contentId + " 0 R >>"));
@@ -324,8 +397,6 @@
       pageIds.map(function (id) { return id + " 0 R"; }).join(" ") +
       "] /Count " + pageIds.length + " >>");
     var catalogId = add("<< /Type /Catalog /Pages " + pagesId + " 0 R >>");
-
-    // Patch the parent reference now that the Pages object exists.
     objects = objects.map(function (body) {
       return body.replace("/Parent PAGES", "/Parent " + pagesId + " 0 R");
     });
