@@ -253,8 +253,30 @@
     return lines;
   }
 
+  function wrapLine(line, maxChars) {
+    var words = line.text.split(" ");
+    var wrapped = [];
+    var current = "";
+    words.forEach(function (word) {
+      if (current && (current + " " + word).length > maxChars) {
+        wrapped.push(current);
+        current = word;
+      } else {
+        current = current ? current + " " + word : word;
+      }
+    });
+    if (current) wrapped.push(current);
+    return wrapped.map(function (text) {
+      return {text: text, size: line.size, bold: line.bold};
+    });
+  }
+
   function buildPdf(state) {
-    var lines = reportLines(state);
+    var lines = [];
+    reportLines(state).forEach(function (line) {
+      if (line.text) lines = lines.concat(wrapLine(line, 85));
+      else lines.push(line);
+    });
     var perPage = 44;
     var pages = [];
     for (var i = 0; i < lines.length; i += perPage)
